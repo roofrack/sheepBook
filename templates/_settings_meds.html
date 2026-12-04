@@ -1,0 +1,82 @@
+{% if error_msg %}
+<div class="alert-err">{{ error_msg }}</div>
+{% endif %}
+
+{% if success_msg %}
+<div class="alert-ok">{{ success_msg }}</div>
+{% endif %}
+
+<form hx-post="/settings/medications"
+      hx-target="#meds-section"
+      hx-swap="innerHTML"
+      style="margin-bottom: 1rem;">
+    <div class="form-grid">
+        <div class="field">
+            <input type="text" id="med_name" name="name" placeholder=" " required>
+            <label for="med_name">Drug / Vaccine Name *</label>
+        </div>
+
+        <div class="field">
+            <input type="text" id="med_ing" name="active_ingredient" placeholder=" ">
+            <label for="med_ing">Active Ingredient</label>
+        </div>
+
+        <div class="field">
+            <input type="number" id="med_wd" name="default_withdrawal_days" value="0" min="0" placeholder=" " required>
+            <label for="med_wd">Meat Withdrawal (Days) *</label>
+        </div>
+
+        <div class="field">
+            <input type="text" id="med_notes" name="notes" placeholder=" ">
+            <label for="med_notes">Dose / Notes</label>
+        </div>
+    </div>
+    <button type="submit" class="btn-primary">+ Add Medication</button>
+</form>
+
+{% if medications %}
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Medication</th>
+                <th>Withdrawal</th>
+                <th class="hide-mobile">Ingredient / Notes</th>
+                <th style="text-align:right;">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in medications %}
+            <tr>
+                <td><strong>{{ m.name }}</strong></td>
+                <td>
+                    {% if m.default_withdrawal_days > 0 %}
+                    <span class="sex-badge sex-U">{{ m.default_withdrawal_days }} days</span>
+                    {% else %}
+                    <span style="color:#64748b; font-size:0.82rem;">0 days</span>
+                    {% endif %}
+                </td>
+                <td class="hide-mobile" style="color:#475569;">
+                    {{ m.active_ingredient or '' }}{% if m.active_ingredient and m.notes %} — {% endif %}{{ m.notes or '' }}
+                </td>
+                <td style="text-align:right;">
+                    <button type="button"
+                            class="btn-cancel"
+                            hx-post="/settings/medications/{{ m.medication_id }}/delete"
+                            hx-target="#meds-section"
+                            hx-swap="innerHTML"
+                            hx-confirm="Remove {{ m.name }} from medications?">
+                        Remove
+                    </button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p style="margin:0; font-size:0.88rem; color:#64748b;">
+    No medications added yet. Add your vaccines, dewormers, and antibiotics above so they auto-fill withdrawal dates in Treatments.
+</p>
+{% endif %}
+

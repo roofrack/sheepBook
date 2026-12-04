@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Flock — sheepBook{% endblock %}
+
+{% block content %}
+<div id="animal-form-card">
+    {% include "_animal_form.html" %}
+</div>
+
+<div id="flock-section">
+    {% include "_animals_list.html" %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Always capitalize letters and place all numbers before letters (e.g. "y42" -> "42Y")
+    function formatVisualTagLive(raw) {
+        const cleaned = raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+        if (!cleaned) return "";
+        const digits = cleaned.replace(/[^0-9]/g, "");
+        const letters = cleaned.replace(/[^A-Z]/g, "");
+        const extras = cleaned.replace(/[A-Z0-9]/g, "");
+        return `${digits}${extras}${letters}`;
+    }
+
+    document.addEventListener("input", (event) => {
+        if (event.target && event.target.id === "visual_tag") {
+            const el = event.target;
+            const formatted = formatVisualTagLive(el.value);
+            if (formatted && formatted !== el.value) {
+                el.value = formatted;
+            }
+        }
+    });
+
+    // When Gallagher HR4 wand scans a tag via SSE, load or pre-fill the animal form
+    window.addEventListener("rfid:scan", (event) => {
+        const tag = event.detail && event.detail.tag;
+        if (!tag) return;
+        htmx.ajax("GET", `/animals/scan-rfid?rfid=${encodeURIComponent(tag)}`, {
+            target: "#animal-form-card",
+            swap: "innerHTML"
+        });
+    });
+
+    // Helper: move focus to the next visible, non-readonly field inside #animal-form
+    function focusNextFormField(currentEl) {
+        const form = document.getElementById("animal-form");
+        if (!form) return;
+        const fields = Array.from(
+            form.querySelectorAll("input:not([type='hidden']):not([readonly]), select, textarea, button[type='submit']")
+        );
+        const idx = fields.indexOf(currentEl);
+        if (idx >= 0 && idx + 1 < fields.length) {
+            const next = fields[idx + 1];
+            next.focus();
+            if (next.select && next.tagName === "INPUT" && next.type === "text") {
+                next.select();
+            }
+        }
+    }
+
+    // Pressing Enter in Visual Tag opens an exact match (if one exists) and moves focus to Owner
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || !event.target) return;
+        const form = event.target.closest("#animal-form");
+        if (!form || event.target.tagName === "BUTTON") return;
+
+        event.preventDefault();
+
+        if (event.target.id === "visual_tag") {
+            const dropdown = document.getElementById("visual-tag-results");
+            if (dropdown) dropdown.innerHTML = "";
+
+            const val = event.target.value.trim();
+            const ownerEl = document.getElementById("owner");
+            const owner = ownerEl ? ownerEl.value.trim() : "";
+
+            // Move focus immediately to Owner
+            focusNextFormField(event.target);
+
+            if (val) {
+                fetch(`/animals/lookup-visual?visual_tag=${encodeURIComponent(val)}&owner=${encodeURIComponent(owner)}`)
+                    .then((res) => (res.status === 200 ? res.text() : ""))
+                    .then((html) => {
+                        if (html && html.trim().length > 0) {
+                            const card = document.getElementById("animal-form-card");
+                            if (card) {
+                                card.innerHTML = html;
+                                htmx.process(card);
+                            }
+                            const nextOwner = document.getElementById("owner");
+                            if (nextOwner) {
+                                nextOwner.focus();
+                                if (nextOwner.select) nextOwner.select();
+                            }
+                        }
+                    });
+            }
+            return;
+        }
+
+        focusNextFormField(event.target);
+    });
+</script>
+{% endblock %}
+

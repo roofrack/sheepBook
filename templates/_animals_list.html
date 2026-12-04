@@ -1,0 +1,84 @@
+{% if error_msg %}
+<div class="alert-err">{{ error_msg }}</div>
+{% endif %}
+
+{% if success_msg %}
+<div class="alert-ok" id="save-toast">{{ success_msg }}</div>
+<script>
+    setTimeout(() => {
+        const t = document.getElementById("save-toast");
+        if (t) {
+            t.style.transition = "opacity 0.5s ease";
+            t.style.opacity = "0";
+            setTimeout(() => t.remove(), 500);
+        }
+    }, 4000);
+</script>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Active Flock ({{ animals|length }})</h2>
+        {% if owners|length > 1 %}
+        <select aria-label="Filter by owner"
+                hx-get="/animals"
+                hx-target="#flock-section"
+                hx-swap="innerHTML"
+                name="owner"
+                style="padding: 0.3rem 0.6rem; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.82rem; font-weight: 600; background: #f8fafc; color: #0f172a;">
+            <option value="">All Owners</option>
+            {% for o in owners %}
+            <option value="{{ o }}" {% if owner_filter == o %}selected{% endif %}>{{ o }}</option>
+            {% endfor %}
+        </select>
+        {% endif %}
+    </div>
+
+    {% if animals %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Tag / ID</th>
+                    <th>Sex</th>
+                    <th class="hide-mobile">Owner</th>
+                    <th class="hide-mobile">Birth / Breed</th>
+                    <th style="text-align:right;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in animals %}
+                <tr>
+                    <td>
+                        <strong>{{ a.visual_tag or a.markings or ('#' ~ a.animal_id) }}</strong>
+                        {% if a.rfid_tag %}
+                        <div style="font-size:0.74rem; color:#64748b; font-family:ui-monospace, monospace;">{{ a.rfid_tag }}</div>
+                        {% endif %}
+                    </td>
+                    <td><span class="sex-badge sex-{{ a.sex }}">{{ a.sex }}</span></td>
+                    <td class="hide-mobile">{{ a.owner }}</td>
+                    <td class="hide-mobile" style="color:#475569;">
+                        {{ a.birth_date or '' }}{% if a.birth_date and a.breed %} · {% endif %}{{ a.breed or '' }}
+                    </td>
+                    <td style="text-align:right;">
+                        <a href="#animal-form-card"
+                           class="edit-btn"
+                           hx-get="/animals/{{ a.animal_id }}/edit-form"
+                           hx-target="#animal-form-card"
+                           hx-swap="innerHTML"
+                           onclick="document.getElementById('animal-form-card').scrollIntoView({behavior: 'smooth'});">
+                            Edit
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="margin:0; font-size:0.88rem; color:#64748b;">
+        No animals recorded yet. Scan an RFID tag or enter a Visual Tag above to add your first sheep.
+    </p>
+    {% endif %}
+</div>
+

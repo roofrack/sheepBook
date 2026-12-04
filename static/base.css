@@ -1,0 +1,630 @@
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+    max-width: 100%;
+    overflow-x: clip;
+    margin: 0;
+    padding: 0;
+}
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: #f1f5f9;
+    color: #0f172a;
+    padding-bottom: 3rem;
+    line-height: 1.4;
+    -webkit-text-size-adjust: 100%;
+}
+
+/* Sticky Dark Header */
+.app-header {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: calc(0.55rem + env(safe-area-inset-top)) 0.9rem 0.55rem;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+.header-inner {
+    max-width: 1080px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+.brand {
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+    text-decoration: none;
+}
+.brand-ver {
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: #94a3b8;
+    margin-left: 0.15rem;
+}
+.nav-tabs {
+    display: flex;
+    gap: 0.3rem;
+    overflow-x: auto;
+    padding-top: 0.5rem;
+    max-width: 1080px;
+    margin: 0 auto;
+    scrollbar-width: none;
+}
+.nav-tabs::-webkit-scrollbar { display: none; }
+.nav-tabs a {
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 0.84rem;
+    font-weight: 600;
+    padding: 0.32rem 0.75rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+.nav-tabs a.active {
+    background: #2563eb;
+    color: #ffffff;
+}
+.nav-tabs a.disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+/* Reader Status Pill & Settings Gear */
+.scanner-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    white-space: nowrap;
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+}
+.dot-on { color: #3b82f6; font-size: 0.9rem; line-height: 1; }
+.dot-off { color: #fbbf24; font-size: 0.9rem; line-height: 1; }
+.header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.gear-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+.gear-btn:hover,
+.gear-btn.active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+
+/* Main Container & Cards */
+.container {
+    width: 100%;
+    max-width: 1080px;
+    margin: 0.75rem auto 0;
+    padding: 0 0.65rem;
+}
+#animal-form-card {
+    scroll-margin-top: 105px;
+}
+.card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 1rem;
+    margin-bottom: 0.9rem;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.6rem;
+    padding-bottom: 0.65rem;
+    margin-bottom: 0.85rem;
+    border-bottom: 1px solid #f1f5f9;
+}
+.card-title {
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 0;
+    color: #0f172a;
+}
+
+/* Form Grid: 2 Columns on iPhone, 4 Columns on Desktop */
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+.form-grid > div {
+    min-width: 0;
+}
+.span-full {
+    grid-column: 1 / -1;
+}
+@media (min-width: 768px) {
+    .form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.hero-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 32% 1fr;
+    gap: 0.55rem;
+    align-items: stretch;
+}
+
+.field-hero,
+.field-rfid-hero {
+    position: relative;
+    min-width: 0;
+}
+
+/* Left Box: Visual Tag Input */
+.field-hero input {
+    display: block;
+    width: 100%;
+    height: 68px;
+    font-size: 1.85rem;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    text-align: center;
+    padding: 0 0.4rem;
+    background-color: #16a34a;
+    border: none;
+    border-radius: 12px;
+    color: #ffffff;
+    caret-color: #ffffff;
+    -webkit-appearance: none;
+    appearance: none;
+    box-shadow:
+        0 6px 14px -2px rgba(22, 163, 74, 0.38),
+        0 2px 5px -1px rgba(15, 23, 42, 0.16);
+    transition: box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.field-hero input::placeholder {
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.85rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+}
+.field-hero input:focus {
+    outline: none;
+    background-color: #15803d;
+    box-shadow:
+        0 8px 18px -2px rgba(22, 163, 74, 0.45),
+        0 3px 6px -1px rgba(15, 23, 42, 0.2);
+}
+
+/* Right Box: Scanner-Only RFID Tag */
+.rfid-hero-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 68px;
+    background-color: #16a34a;
+    border: none;
+    border-radius: 12px;
+    padding: 0 0.45rem;
+    box-shadow:
+        0 6px 14px -2px rgba(22, 163, 74, 0.38),
+        0 2px 5px -1px rgba(15, 23, 42, 0.16);
+}
+#rfid_tag {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    text-align: center;
+    padding: 0 0.15rem;
+    cursor: default;
+    user-select: all;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+#rfid_tag::placeholder {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.85rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+}
+#rfid_tag:focus {
+    outline: none;
+    box-shadow: none;
+}
+.rfid-hero-box label {
+    position: absolute;
+    top: 0.28rem;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 0.58rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.85);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(3px);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+    margin: 0;
+}
+.rfid-hero-box input:not(:placeholder-shown) + label {
+    opacity: 1;
+    transform: translateY(0);
+}
+.rfid-hero-box input:not(:placeholder-shown) {
+    padding-top: 0.75rem;
+}
+/* Royal Blue Mode When Editing an Existing Animal */
+.is-editing .field-hero input,
+.is-editing .rfid-hero-box {
+    background-color: #2563eb;
+    box-shadow:
+        0 6px 14px -2px rgba(37, 99, 235, 0.38),
+        0 2px 5px -1px rgba(15, 23, 42, 0.16);
+}
+.is-editing .field-hero input:focus {
+    background-color: #1d4ed8 !important;
+}
+
+/* Autocomplete & Warning Dropdown (Green Default, Royal Blue When Editing) */
+.search-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 230px;
+    background-color: #16a34a;
+    border: none;
+    border-radius: 12px;
+    box-shadow:
+        0 10px 22px -2px rgba(22, 163, 74, 0.42),
+        0 4px 10px -1px rgba(15, 23, 42, 0.2);
+    z-index: 40;
+    max-height: 240px;
+    overflow-y: auto;
+}
+.search-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 0.7rem 0.85rem;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+    background-color: #16a34a;
+    color: #ffffff;
+    font-size: 0.95rem;
+    text-align: left;
+    cursor: pointer;
+}
+.search-item:last-child { border-bottom: none; }
+.search-item:hover, .search-item:active { background-color: #15803d; }
+.search-item strong {
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: #ffffff;
+}
+.search-item span {
+    color: #dcfce7 !important;
+    font-weight: 600;
+}
+.is-editing .search-dropdown {
+    background-color: #2563eb;
+    box-shadow:
+        0 10px 22px -2px rgba(37, 99, 235, 0.42),
+        0 4px 10px -1px rgba(15, 23, 42, 0.2);
+}
+.is-editing .search-item {
+    background-color: #2563eb;
+}
+.is-editing .search-item:hover,
+.is-editing .search-item:active {
+    background-color: #1d4ed8;
+}
+.is-editing .search-item span {
+    color: #dbeafe !important;
+}
+
+/* Floating Labels Inside Standard Input & Select Boxes */
+.field {
+    position: relative;
+    min-width: 0;
+}
+.field input,
+.field select {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: 50px;
+    font-size: 16px;
+    padding: 1.15rem 0.75rem 0.35rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background-color: #f8fafc;
+    color: #0f172a;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.field select {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://w3.org' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 15px;
+    padding-right: 2.2rem;
+}
+.field label {
+    position: absolute;
+    left: 0.75rem;
+    top: 0.35rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748b;
+    pointer-events: none;
+    transition: all 0.14s ease;
+    margin: 0;
+}
+.field input:placeholder-shown:not(:focus) + label {
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.88rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: #64748b;
+}
+.field input:focus,
+.field select:focus {
+    outline: none;
+    border-color: #2563eb;
+    background-color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+.field input:focus + label {
+    color: #2563eb;
+}
+
+/* 1-Tap Sex Segmented Pill Bar */
+.pill-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.15fr 0.65fr;
+    gap: 0.25rem;
+    height: 48px;
+    padding: 0.25rem;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+}
+.pill-group input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.pill-group label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    border-radius: 7px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #475569;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+.pill-group input[type="radio"]:checked + label.pill-E {
+    background: #fce7f3;
+    color: #9d174d;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.pill-group input[type="radio"]:checked + label.pill-R {
+    background: #dbeafe;
+    color: #1e40af;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.pill-group input[type="radio"]:checked + label.pill-W {
+    background: #e2e8f0;
+    color: #1e293b;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.pill-group input[type="radio"]:checked + label.pill-U {
+    background: #fef3c7;
+    color: #92400e;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+/* Action Buttons & Bottom Form Action Row */
+.btn-primary,
+.btn-success {
+    display: block;
+    width: 100%;
+    height: 46px;
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 1rem;
+    -webkit-appearance: none;
+}
+.btn-primary { background: #2563eb; }
+.btn-primary:hover, .btn-primary:active { background: #1d4ed8; }
+.btn-success { background: #16a34a; }
+.btn-success:hover, .btn-success:active { background: #15803d; }
+
+@media (min-width: 768px) {
+    .btn-primary,
+    .btn-success {
+        width: auto;
+        padding: 0 1.5rem;
+    }
+}
+
+.btn-cancel {
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* .btn-danger { */
+/*     flex: 0 0 auto; */
+/*     display: inline-flex; */
+/*     align-items: center; */
+/*     justify-content: center; */
+/*     height: 46px; */
+/*     padding: 0 1.25rem; */
+/*     background: #e2e8f0; */
+/*     color: #1e293b; */
+/*     border: 1px solid #cbd5e1; */
+/*     border-radius: 10px; */
+/*     font-size: 0.95rem; */
+/*     font-weight: 700; */
+/*     white-space: nowrap; */
+/*     cursor: pointer; */
+/*     -webkit-appearance: none; */
+/* } */
+.btn-danger {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 96px;
+    height: 46px;
+    padding: 0 1.25rem;
+    background: #e2e8f0;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-appearance: none;
+}
+
+.btn-danger:hover,
+.btn-danger:active {
+    background: #cbd5e1;
+    color: #0f172a;
+}
+
+.form-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: 1rem;
+}
+.form-actions .btn-primary,
+.form-actions .btn-success {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 46px;
+    margin-top: 0;
+}
+.form-actions .btn-danger {
+    flex: 0 0 auto;
+    height: 46px;
+    margin-top: 0;
+}
+
+/* Clean Mobile-Fit Table & Alerts */
+.table-wrap { width: 100%; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+th {
+    text-align: left;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    padding: 0.5rem 0.35rem;
+    border-bottom: 2px solid #e2e8f0;
+}
+td {
+    padding: 0.6rem 0.35rem;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+.sex-badge {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.15rem 0.45rem;
+    border-radius: 6px;
+}
+.sex-E { background: #fce7f3; color: #be185d; }
+.sex-R { background: #dbeafe; color: #1d4ed8; }
+.sex-W { background: #e2e8f0; color: #334155; }
+.sex-U { background: #fef3c7; color: #b45309; }
+
+.edit-btn {
+    display: inline-block;
+    padding: 0.35rem 0.7rem;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.alert-ok {
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    color: #166534;
+    padding: 0.65rem 0.85rem;
+    border-radius: 10px;
+    margin-bottom: 0.85rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+.alert-err {
+    background: #fee2e2;
+    border: 1px solid #fca5a5;
+    color: #991b1b;
+    padding: 0.65rem 0.85rem;
+    border-radius: 10px;
+    margin-bottom: 0.85rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+@media (max-width: 767px) {
+    .hide-mobile { display: none; }
+}
+

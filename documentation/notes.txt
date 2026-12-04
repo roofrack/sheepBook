@@ -1,0 +1,71 @@
+Goals
+############################################################
+-Have navbar in a web browser where I click on buttons to open a page
+ where the rfid reader captures the tag number and then can do something with that tag.
+
+-To try and write the rfid tag in by hand is error prone and tedious.
+
+SO WHAT ARE THE MOST USEFUL THINGS THAT NEED TO BE DONE WITH A SHEEP DATABASE & STICK READER??
+
+1) Enter new animals
+-Need to read the rfid tag and then enter the other fields like visible tag etc.
+-Need this when entering all the flock for the first time.
+-Also for adding a visible tag to the lambs/yearlings that you are keeping for replacements.
+-Want to have this setup where if an animal is already entered in database then its fields 
+ come up for editing.
+
+2) Lambing time have an easy intuitive way to enter new born lambs.
+-First scan dam rfid tag and the date auto appears and lambing event gets recorded.
+-Enter a record for each lamb in animals table. just spit balling here
+ Will need to enter the dob here as well but maybe I can automate this so the 
+ DOB appears.
+-Could it work where the dam's birthing date and the Dam rfid auto appears in
+ both the lambings table and the animal table to automate?? That would be handy. 
+-Show lineage for all lambs based on the dam rfid tag lookup. Or would this be better on
+ the flockview page?
+
+3) Moving a batch of animals off the farm to abbotoir or else where.
+
+4) Home page showing flock view with filter and tag lookup.
+
+5) Have a tab for easy visual_tag entry. Scan rfid_tag and enter vis tag. Use large font.
+
+TODOS
+############################################################
+1. Must clean the scan with a python function to strip off the ca which gets
+prepended to each 15 digit number from HR4 scanner.
+
+2. Make a sqlite trigger for when a lamb gets a rfid tag then its pen number gets deleted
+   so you can do queries on whos left in pens.
+
+3. Ui stuff...
+  1) what to put in empty box?
+  2) put something beside name field
+  3) change status message of reader
+  4) change label for cancel edit
+  5) change label for editing?
+  6) should the update animal confirmation show what fields are updating?
+  7) toggle settings gear icon to go back to the tab you were on
+  8) make rfid field deleteable with an x? allow write manually?
+  9) trigger for meds to update number of days to clear animal
+
+
+
+
+Tech Stack
+############################################################
+1. Sqlite3
+2. Python
+3. Flask
+5. Pico.css?
+6. Waitress server
+
+
+
+
+
+
+
+Notes on connecting laptop bluetooth to galigher hr4 v3 
+############################################################
+-Use python script to use bluetooth socket

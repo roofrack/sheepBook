@@ -1,0 +1,229 @@
+<div class="card">
+    {% if error_msg %}
+    <div class="alert-err">{{ error_msg }}</div>
+    {% elif success_msg %}
+    <div class="alert-ok" id="top-save-msg">{{ success_msg }}</div>
+    <script>
+        setTimeout(() => {
+            const el = document.getElementById("top-save-msg");
+            if (el) el.remove();
+        }, 3500);
+    </script>
+    {% endif %}
+
+    <form id="animal-form"
+          autocomplete="off"
+          hx-post="{{ '/animals/' ~ edit_animal.animal_id ~ '/edit' if edit_animal else '/animals' }}"
+          hx-target="#flock-section"
+          hx-swap="innerHTML"
+          onsubmit="if (!document.getElementById('visual_tag').value.trim() && !document.getElementById('rfid_tag').value.trim() && !document.getElementById('markings').value.trim()) { alert('Please enter at least one identifier: Visual Tag, RFID Tag, or Markings.'); document.getElementById('visual_tag').focus(); return false; } return confirm(this.dataset.confirmMsg);"
+          data-confirm-msg="{{ 'Save updates to ' ~ (edit_animal.visual_tag or edit_animal.rfid_tag or edit_animal.markings or ('#' ~ edit_animal.animal_id)) ~ '?' if edit_animal else 'Save this new animal to the flock?' }}">
+
+        <div class="form-grid">
+            <!-- Row 1: Visual Tag (33%) + RFID Tag (67%) -->
+            <div class="hero-row {{ 'is-editing' if edit_animal else '' }}">
+                <div class="field-hero">
+                    <input type="text"
+                           id="visual_tag"
+                           name="visual_tag"
+                           value="{{ edit_animal.visual_tag or '' if edit_animal else '' }}"
+                           placeholder="Visible Tag"
+                           aria-label="Visible Tag"
+                           autocomplete="off"
+                           autofocus
+                           hx-get="/animals/search-visual"
+                           hx-trigger="input changed delay:200ms"
+                           hx-target="#visual-tag-results"
+                           hx-include="#owner">
+                    <div id="visual-tag-results"></div>
+                </div>
+
+                <div class="field-rfid-hero">
+                    <div id="rfid-box-wrapper" class="rfid-hero-box"
+                         onclick="const w = document.getElementById('rfid-click-warning'); w.style.display = 'block'; clearTimeout(window._rfidWarnTimer); window._rfidWarnTimer = setTimeout(() => { w.style.display = 'none'; }, 3000);">
+                        <input type="text"
+                               id="rfid_tag"
+                               name="rfid_tag"
+                               value="{{ edit_animal.rfid_tag or '' if edit_animal else (scanned_rfid or '') }}"
+                               placeholder="Scan RFID Tag"
+                               aria-label="RFID Tag"
+                               autocomplete="off"
+                               readonly
+                               tabindex="-1">
+                        <label for="rfid_tag">RFID Tag</label>
+                    </div>
+                    <div id="rfid-click-warning"
+                         class="search-dropdown"
+                         style="display: none; left: auto; right: 0; padding: 0.7rem 0.85rem; color: #ffffff; font-size: 0.88rem; font-weight: 700; text-align: center;">
+                        Your RFID scanner will auto scan tag into this box.
+                    </div>
+                </div>
+            </div>
+
+            <div id="rfid-feedback" class="span-full" style="min-height: 0.2rem; margin-top: -0.35rem;"></div>
+
+            <!-- Row 2: Owner + Sex -->
+            <div class="field">
+                <input type="text"
+                       id="owner"
+                       name="owner"
+                       list="owner-list"
+                       value="{{ edit_animal.owner if edit_animal else default_owner }}"
+                       placeholder=" "
+                       required>
+                <label for="owner">Owner *</label>
+                <datalist id="owner-list">
+                    {% for o in owners %}
+                    <option value="{{ o }}">
+                    {% endfor %}
+                </datalist>
+            </div>
+
+            <div class="pill-group" role="radiogroup" aria-label="Sex">
+                {% set cur_sex = edit_animal.sex if edit_animal else 'E' %}
+                <input type="radio" id="sex_E" name="sex" value="E" {% if cur_sex == 'E' %}checked{% endif %}>
+                <label for="sex_E" class="pill-E">Ewe</label>
+
+                <input type="radio" id="sex_R" name="sex" value="R" {% if cur_sex == 'R' %}checked{% endif %}>
+                <label for="sex_R" class="pill-R">Ram</label>
+
+                <input type="radio" id="sex_W" name="sex" value="W" {% if cur_sex == 'W' %}checked{% endif %}>
+                <label for="sex_W" class="pill-W">Wether</label>
+
+                <input type="radio" id="sex_U" name="sex" value="U" {% if cur_sex == 'U' %}checked{% endif %}>
+                <label for="sex_U" class="pill-U">?</label>
+            </div>
+
+            <!-- Row 3: Birth Date + Status -->
+            <div class="field">
+                <input type="date"
+                       id="birth_date"
+                       name="birth_date"
+                       value="{{ edit_animal.birth_date or '' if edit_animal else '' }}"
+                       placeholder=" ">
+                <label for="birth_date">Birth Date</label>
+            </div>
+
+            <div class="field">
+                {% set cur_status = edit_animal.status if edit_animal else 'active' %}
+                <select id="status" name="status" required
+                        onchange="if (this.value === 'deceased' && !document.getElementById('death_date').value) document.getElementById('death_date').valueAsDate = new Date();">
+                    {% for st in ['active', 'off_farm', 'culled', 'sold', 'processed', 'deceased'] %}
+                    <option value="{{ st }}" {% if cur_status == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                </select>
+                <label for="status">Status *</label>
+            </div>
+            <!-- Row 4: Breed + Markings -->
+            <div class="field">
+                <input type="text"
+                       id="breed"
+                       name="breed"
+                       value="{{ edit_animal.breed or '' if edit_animal else default_breed }}"
+                       placeholder=" ">
+                <label for="breed">Breed / Cross</label>
+            </div>
+
+            <div class="field">
+                <input type="text"
+                       id="markings"
+                       name="markings"
+                       value="{{ edit_animal.markings or '' if edit_animal else '' }}"
+                       placeholder=" ">
+                <label for="markings">Markings</label>
+            </div>
+
+            <!-- Row 5: Dam + Sire -->
+            <div class="field">
+                <select id="dam_id" name="dam_id">
+                    <option value="">-- Unknown --</option>
+                    {% for d in dams %}
+                        {% if not edit_animal or d.animal_id != edit_animal.animal_id %}
+                        <option value="{{ d.animal_id }}" {% if edit_animal and edit_animal.dam_id == d.animal_id %}selected{% endif %}>
+                            {{ d.owner }} - {{ d.visual_tag or ('ID #' ~ d.animal_id) }}
+                        </option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+                <label for="dam_id">Dam (Mother)</label>
+            </div>
+
+            <div class="field">
+                <select id="sire_id" name="sire_id">
+                    <option value="">-- Unknown --</option>
+                    {% for s in sires %}
+                        {% if not edit_animal or s.animal_id != edit_animal.animal_id %}
+                        <option value="{{ s.animal_id }}" {% if edit_animal and edit_animal.sire_id == s.animal_id %}selected{% endif %}>
+                            {{ s.owner }} - {{ s.visual_tag or s.name or ('ID #' ~ s.animal_id) }}
+                        </option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+                <label for="sire_id">Sire (Father)</label>
+            </div>
+
+            <!-- Row 6: Name (Full Width) -->
+            <div class="field span-full">
+                <input type="text"
+                       id="name"
+                       name="name"
+                       value="{{ edit_animal.name or '' if edit_animal else '' }}"
+                       placeholder=" ">
+                <label for="name">Name (Optional)</label>
+            </div>
+
+            <!-- Row 7: Death Date + Cause of Death (Side-by-Side) -->
+            <div class="field">
+                <input type="date"
+                       id="death_date"
+                       name="death_date"
+                       value="{{ edit_animal.death_date or '' if edit_animal else '' }}"
+                       placeholder=" "
+                       onchange="if (this.value) document.getElementById('status').value = 'deceased';">
+                <label for="death_date">Death Date</label>
+            </div>
+
+            <div class="field">
+                <input type="text"
+                       id="cause_of_death"
+                       name="cause_of_death"
+                       value="{{ edit_animal.cause_of_death or '' if edit_animal else '' }}"
+                       placeholder=" ">
+                <label for="cause_of_death">Cause of Death</label>
+            </div>
+
+            <!-- Row 8: Notes (Full Width) -->
+            <div class="field span-full">
+                <input type="text"
+                       id="notes"
+                       name="notes"
+                       value="{{ edit_animal.notes or '' if edit_animal else '' }}"
+                       placeholder=" ">
+                <label for="notes">Notes</label>
+            </div>
+        </div>        {% if edit_animal %}
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Update Animal</button>
+            <button type="button"
+                    class="btn-danger"
+                    hx-get="/animals/new-form"
+                    hx-target="#animal-form-card"
+                    hx-swap="innerHTML">
+                Cancel
+            </button>
+        </div>
+        {% else %}
+        <div class="form-actions">
+            <button type="submit" class="btn-success">Save Animal</button>
+            <button type="button"
+                    class="btn-danger"
+                    hx-get="/animals/new-form"
+                    hx-target="#animal-form-card"
+                    hx-swap="innerHTML">
+                Clear
+            </button>
+        </div>
+        {% endif %}
+    </form>
+</div>
+

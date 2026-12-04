@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Settings — sheepBook{% endblock %}
+
+{% block content %}
+<!-- Card 1: Farm Preferences -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Farm & Flock Defaults</h2>
+    </div>
+
+    <div id="pref-feedback"></div>
+
+    <form hx-post="/settings/preferences"
+          hx-target="#pref-feedback"
+          hx-swap="innerHTML">
+        <div class="form-grid">
+            <div class="field">
+                <input type="text"
+                       id="default_owner"
+                       name="default_owner"
+                       value="{{ default_owner }}"
+                       placeholder=" "
+                       required>
+                <label for="default_owner">Default Owner *</label>
+            </div>
+
+            <div class="field">
+                <input type="text"
+                       id="default_breed"
+                       name="default_breed"
+                       value="{{ default_breed }}"
+                       placeholder=" ">
+                <label for="default_breed">Default Breed / Cross</label>
+            </div>
+
+            <div class="field">
+                <select id="weight_unit" name="weight_unit">
+                    <option value="kg" {% if weight_unit == 'kg' %}selected{% endif %}>Kilograms (kg)</option>
+                    <option value="lbs" {% if weight_unit == 'lbs' %}selected{% endif %}>Pounds (lbs)</option>
+                </select>
+                <label for="weight_unit">Display Weight Unit</label>
+            </div>
+        </div>
+
+        <button type="submit" class="btn-primary">Save Preferences</button>
+    </form>
+</div>
+
+<!-- Card 2: Medications & Meat Withdrawal Formulary -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Medications & Withdrawal Days</h2>
+    </div>
+
+    <div id="meds-section">
+        {% include "_settings_meds.html" %}
+    </div>
+</div>
+
+<!-- Card 3: Database Backup -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Database Backup</h2>
+    </div>
+    <p style="margin:0 0 0.85rem; font-size:0.88rem; color:#475569;">
+        Download a complete copy of <strong>flock.db</strong> to your phone or computer before lambing season, herd health checks, or updates.
+    </p>
+    <a href="/settings/backup" class="btn-primary" style="text-align:center; line-height:46px; text-decoration:none;">
+        ⬇ Download Database Backup (.db)
+    </a>
+</div>
+{% endblock %}
+
