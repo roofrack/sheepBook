@@ -102,6 +102,26 @@
 
         focusNextFormField(event.target);
     });
+
+    // Only validate + ask confirmation when #animal-form itself is submitted (never on typing, dropdown, or Clear/Cancel)
+    document.body.addEventListener("htmx:confirm", (event) => {
+        if (!event.detail.elt || event.detail.elt.id !== "animal-form") return;
+
+        const v = document.getElementById("visual_tag")?.value.trim() || "";
+        const r = document.getElementById("rfid_tag")?.value.trim() || "";
+        const m = document.getElementById("markings")?.value.trim() || "";
+        if (!v && !r && !m) {
+            event.preventDefault();
+            alert("Please enter at least one identifier: Visual Tag, RFID Tag, or Markings.");
+            document.getElementById("visual_tag")?.focus();
+            return;
+        }
+
+        const msg = event.detail.elt.dataset.confirmMsg || "Save animal?";
+        if (!window.confirm(msg)) {
+            event.preventDefault();
+        }
+    });
 </script>
 {% endblock %}
 

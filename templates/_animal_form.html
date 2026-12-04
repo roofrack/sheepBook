@@ -16,7 +16,7 @@
           hx-post="{{ '/animals/' ~ edit_animal.animal_id ~ '/edit' if edit_animal else '/animals' }}"
           hx-target="#flock-section"
           hx-swap="innerHTML"
-          onsubmit="if (!document.getElementById('visual_tag').value.trim() && !document.getElementById('rfid_tag').value.trim() && !document.getElementById('markings').value.trim()) { alert('Please enter at least one identifier: Visual Tag, RFID Tag, or Markings.'); document.getElementById('visual_tag').focus(); return false; } return confirm(this.dataset.confirmMsg);"
+          hx-disabled-elt="find button[type='submit']"
           data-confirm-msg="{{ 'Save updates to ' ~ (edit_animal.visual_tag or edit_animal.rfid_tag or edit_animal.markings or ('#' ~ edit_animal.animal_id)) ~ '?' if edit_animal else 'Save this new animal to the flock?' }}">
 
         <div class="form-grid">
@@ -103,7 +103,6 @@
                        placeholder=" ">
                 <label for="birth_date">Birth Date</label>
             </div>
-
             <div class="field">
                 {% set cur_status = edit_animal.status if edit_animal else 'active' %}
                 <select id="status" name="status" required
@@ -114,6 +113,7 @@
                 </select>
                 <label for="status">Status *</label>
             </div>
+
             <!-- Row 4: Breed + Markings -->
             <div class="field">
                 <input type="text"
@@ -201,7 +201,9 @@
                        placeholder=" ">
                 <label for="notes">Notes</label>
             </div>
-        </div>        {% if edit_animal %}
+        </div>
+
+        {% if edit_animal %}
         <div class="form-actions">
             <button type="submit" class="btn-primary">Update Animal</button>
             <button type="button"

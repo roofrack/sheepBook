@@ -14,7 +14,7 @@ sheepBook_v1/
 │
 ├── templates/
 │   ├── base.html           # Shared top bar, scanner status pill, gear icon & navigation tabs
-│   ├── index.html          # Main Flock page (combines the form card & active flock list)
+│   ├── flock.html          # Main Flock page (combines the form card & active flock list)
 │   ├── _animal_form.html   # The Add / Edit animal form card at the top of the Flock page
 │   ├── _animals_list.html  # The Active Flock table card at the bottom of the Flock page
 │   ├── settings.html       # Settings page (Farm Defaults, Medications & Backup cards)
@@ -42,7 +42,7 @@ sheepBook_v1/
 
 ### 3. Web Pages & Reusable Cards (`templates/`)
 * **`templates/base.html`**: The outer frame shared by every page—holds the dark top header, live Bluetooth reader indicator, toggling `⚙` Settings icon, and tab bar.
-* **`templates/index.html`**: The **Flock** tab layout plus lightweight JavaScript for live visual-tag formatting (`y42` → `42Y`), Enter-key focus jumping, and receiving Bluetooth RFID scans.
+* **`templates/flock.html`**: The **Flock** tab layout plus lightweight JavaScript for live visual-tag formatting (`y42` → `42Y`), Enter-key focus jumping, and receiving Bluetooth RFID scans.
 * **`templates/_animal_form.html` & `templates/_animals_list.html`**: The two main cards on the **Flock** page—kept in separate files so HTMX can refresh just the form or just the table after you save, edit, or scan a sheep.
 * **`templates/settings.html` & `templates/_settings_meds.html`**: The **Settings** page and its live-updating medications list card.
 

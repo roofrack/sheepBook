@@ -64,7 +64,7 @@ def index():
         animals, dams, sires, owners = fetch_animals_and_parents(conn, owner_filter)
         default_owner, default_breed = get_flock_defaults(conn)
     return render_template(
-        "index.html",
+        "flock.html",
         active_tab="flock",
         animals=animals,
         dams=dams,

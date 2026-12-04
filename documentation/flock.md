@@ -12,7 +12,7 @@
 ---
 
 ## 2. Read & Lookup Routes (`GET`)
-* **`GET /` (`index`)**: Renders the full `index.html` page on initial load with the blank Add form and Active Flock list.
+* **`GET /` (`floc`)**: Renders the full `flock.html` page on initial load with the blank Add form and Active Flock list.
 * **`GET /animals/list` (`animals_list`)**: Refreshes just the `_animals_list.html` table when filtering by owner.
 * **`GET /animals/new-form` (`new_animal_form`)**: Resets the top card back to a blank Add form (triggered when tapping **Clear** or **Cancel**).
 * **`GET /animals/<animal_id>/edit-form` (`edit_animal_form`)**: Loads an existing sheep into `_animal_form.html` in royal blue Edit mode when tapping **Edit** in the table.

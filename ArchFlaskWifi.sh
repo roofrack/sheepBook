@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Setup a hotspot for archlinux laptop to serve python flask app locally so I can connect with iphone.
-# (ok to disable if not connected to upstream internet)
+# (ok to disable ufw if not connected to upstream internet)
 # Reason might want this is to have the laptop closer to where you are reading
 # tags with the Galligher HR4 as it reads the tag straight into the app.
 
