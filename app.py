@@ -1,7 +1,9 @@
+import logging
 import os
 import threading
+import time
 from flask import Flask
-from db import init_db
+from db import init_db, auto_backup_db
 from scanner import scanner_bp, scanner_background_worker, scan_lock, latest_scan
 from routes.flock import flock_bp
 from routes.settings import settings_bp
@@ -22,12 +24,25 @@ def inject_scanner_status():
         }
 
 
+def backup_background_worker() -> None:
+    """Checks once an hour and saves a new daily backup whenever the date rolls over."""
+    while True:
+        try:
+            auto_backup_db(keep_days=14)
+        except Exception as exc:
+            print(f"[BACKUP] Warning: {exc}")
+        time.sleep(3600)
+
+
 if __name__ == "__main__":
     init_db()
     threading.Thread(target=scanner_background_worker, daemon=True).start()
-    # is_debug = os.environ.get("FLASK_DEBUG", "0") == "1"
-    is_debug = True
-    # app.run(host="0.0.0.0", port=5000, debug=is_debug, use_reloader=False)
+    threading.Thread(target=backup_background_worker, daemon=True).start()
+
+    is_debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    if not is_debug:
+        logging.getLogger("werkzeug").setLevel(logging.ERROR)
+
     app.run(
         host="0.0.0.0", port=5000, debug=is_debug, use_reloader=False, threaded=True
     )

@@ -1,2 +1,3 @@
-select * from animals
+-- select * from animals;
+.schema
 
