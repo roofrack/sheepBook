@@ -18,20 +18,7 @@
 
 <div class="card">
     <div class="card-header">
-        <h2 class="card-title">Active Flock ({{ animals|length }})</h2>
-        {% if owners|length > 1 %}
-        <select aria-label="Filter by owner"
-                hx-get="/animals"
-                hx-target="#flock-section"
-                hx-swap="innerHTML"
-                name="owner"
-                style="padding: 0.3rem 0.6rem; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.82rem; font-weight: 600; background: #f8fafc; color: #0f172a;">
-            <option value="">All Owners</option>
-            {% for o in owners %}
-            <option value="{{ o }}" {% if owner_filter == o %}selected{% endif %}>{{ o }}</option>
-            {% endfor %}
-        </select>
-        {% endif %}
+        <h2 class="card-title">Flock ({{ animals|length }})</h2>
     </div>
 
     {% if animals %}
@@ -51,6 +38,11 @@
                 <tr>
                     <td>
                         <strong>{{ a.visual_tag or a.markings or ('#' ~ a.animal_id) }}</strong>
+                        {% if a.status != 'active' %}
+                        <span style="margin-left: 0.35rem; padding: 0.1rem 0.4rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700; background: #e2e8f0; color: #334155; text-transform: uppercase;">
+                            {{ a.status }}
+                        </span>
+                        {% endif %}
                         {% if a.rfid_tag %}
                         <div style="font-size:0.74rem; color:#64748b; font-family:ui-monospace, monospace;">{{ a.rfid_tag }}</div>
                         {% endif %}
@@ -77,7 +69,7 @@
     </div>
     {% else %}
     <p style="margin:0; font-size:0.88rem; color:#64748b;">
-        No animals recorded yet. Scan an RFID tag or enter a Visual Tag above to add your first sheep.
+        No animals match the selected filters.
     </p>
     {% endif %}
 </div>

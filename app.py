@@ -3,6 +3,7 @@ import os
 import threading
 import time
 from flask import Flask
+from waitress import serve
 from db import init_db, auto_backup_db
 from scanner import scanner_bp, scanner_background_worker, scan_lock, latest_scan
 from routes.flock import flock_bp
@@ -40,9 +41,11 @@ if __name__ == "__main__":
     threading.Thread(target=backup_background_worker, daemon=True).start()
 
     is_debug = os.environ.get("FLASK_DEBUG", "0") == "1"
-    if not is_debug:
-        logging.getLogger("werkzeug").setLevel(logging.ERROR)
-
-    app.run(
-        host="0.0.0.0", port=5000, debug=is_debug, use_reloader=False, threaded=True
-    )
+    if is_debug:
+        app.run(
+            host="0.0.0.0", port=5000, debug=True, use_reloader=False, threaded=True
+        )
+    else:
+        logging.getLogger("waitress").setLevel(logging.ERROR)
+        print("sheepBook running on Waitress -> http://0.0.0")
+        serve(app, host="0.0.0.0", port=5000, threads=8, channel_timeout=30)

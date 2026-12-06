@@ -15,16 +15,48 @@ def get_flock_defaults(conn: sqlite3.Connection) -> tuple[str, str]:
     return (prefs.get("default_owner") or "Own", prefs.get("default_breed") or "")
 
 
-def fetch_animals_and_parents(conn: sqlite3.Connection, owner_filter: str = ""):
+def fetch_animals_and_parents(
+    conn: sqlite3.Connection,
+    owner_filter: str = "",
+    group_filter: str = "active",
+    search_q: str = "",
+):
+    clauses = []
+    params = []
+
     if owner_filter:
-        animals = conn.execute(
-            "SELECT * FROM flock_overview WHERE owner = ? ORDER BY visual_tag, animal_id DESC",
-            (owner_filter,),
-        ).fetchall()
-    else:
-        animals = conn.execute(
-            "SELECT * FROM flock_overview ORDER BY owner, visual_tag, animal_id DESC"
-        ).fetchall()
+        clauses.append("owner = ?")
+        params.append(owner_filter)
+
+    if group_filter == "active":
+        clauses.append("status = 'active'")
+    elif group_filter == "off_farm":
+        clauses.append("status = 'off_farm'")
+    elif group_filter == "ewes":
+        clauses.append("status = 'active' AND sex = 'E'")
+    elif group_filter == "rams":
+        clauses.append("status = 'active' AND sex = 'R'")
+    elif group_filter == "lambs":
+        clauses.append("status = 'active' AND birth_date >= date('now', '-365 days')")
+
+    if search_q:
+        like = f"%{search_q}%"
+        clauses.append(
+            "animal_id IN ("
+            "SELECT animal_id FROM animals "
+            "WHERE upper(coalesce(visual_tag, '')) LIKE upper(?) "
+            "OR coalesce(rfid_tag, '') LIKE ? "
+            "OR upper(coalesce(markings, '')) LIKE upper(?) "
+            "OR upper(coalesce(name, '')) LIKE upper(?)"
+            ")"
+        )
+        params.extend([like, like, like, like])
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    animals = conn.execute(
+        f"SELECT * FROM flock_overview {where_sql} ORDER BY owner, visual_tag, animal_id DESC",
+        params,
+    ).fetchall()
 
     dams = conn.execute(
         """
@@ -89,9 +121,11 @@ def fetch_animals_and_parents(conn: sqlite3.Connection, owner_filter: str = ""):
 @flock_bp.get("/")
 def index():
     owner_filter = (request.args.get("owner") or "").strip()
+    group_filter = (request.args.get("group") or "active").strip()
+    search_q = (request.args.get("q") or "").strip()
     with get_db() as conn:
         animals, dams, sires, owners, breeds = fetch_animals_and_parents(
-            conn, owner_filter
+            conn, owner_filter, group_filter, search_q
         )
         default_owner, default_breed = get_flock_defaults(conn)
     return render_template(
@@ -103,6 +137,8 @@ def index():
         owners=owners,
         breeds=breeds,
         owner_filter=owner_filter,
+        group_filter=group_filter,
+        search_q=search_q,
         edit_animal=None,
         scanned_rfid="",
         scan_notice=None,
@@ -296,13 +332,19 @@ def lookup_visual_tag_enter():
 @flock_bp.get("/animals")
 def list_animals():
     owner_filter = (request.args.get("owner") or "").strip()
+    group_filter = (request.args.get("group") or "active").strip()
+    search_q = (request.args.get("q") or "").strip()
     with get_db() as conn:
-        animals, _, _, owners, _ = fetch_animals_and_parents(conn, owner_filter)
+        animals, _, _, owners, _ = fetch_animals_and_parents(
+            conn, owner_filter, group_filter, search_q
+        )
     return render_template(
         "_animals_list.html",
         animals=animals,
         owners=owners,
         owner_filter=owner_filter,
+        group_filter=group_filter,
+        search_q=search_q,
         error_msg=None,
         success_msg=None,
     )
@@ -325,6 +367,8 @@ def add_animal():
             animals=animals,
             owners=owners,
             owner_filter="",
+            group_filter="active",
+            search_q="",
             error_msg="Please enter a Visual Tag, RFID Tag, or Markings.",
             success_msg=None,
         )
@@ -417,6 +461,8 @@ def add_animal():
         animals=animals,
         owners=owners,
         owner_filter="",
+        group_filter="active",
+        search_q="",
         error_msg=error_msg,
         success_msg=success_msg,
     )
@@ -440,6 +486,8 @@ def update_animal(animal_id: int):
             animals=animals,
             owners=owners,
             owner_filter="",
+            group_filter="active",
+            search_q="",
             error_msg="Please enter a Visual Tag, RFID Tag, or Markings.",
             success_msg=None,
         )
@@ -560,6 +608,8 @@ def update_animal(animal_id: int):
         animals=animals,
         owners=owners,
         owner_filter="",
+        group_filter="active",
+        search_q="",
         error_msg=error_msg,
         success_msg=success_msg,
     )
