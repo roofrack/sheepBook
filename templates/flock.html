@@ -122,6 +122,23 @@
             event.preventDefault();
         }
     });
+    // Close the Visible Tag dropdown whenever focus moves to another input/select
+    document.addEventListener("focusin", (event) => {
+        const dropdown = document.getElementById("visual-tag-results");
+        if (!dropdown || !dropdown.innerHTML) return;
+        if (event.target.id === "visual_tag" || dropdown.contains(event.target)) return;
+        dropdown.innerHTML = "";
+    });
+
+    // Also close the dropdown if you tap anywhere outside the Visible Tag box
+    document.addEventListener("pointerdown", (event) => {
+        const dropdown = document.getElementById("visual-tag-results");
+        const visualInput = document.getElementById("visual_tag");
+        if (!dropdown || !dropdown.innerHTML) return;
+        if (event.target === visualInput || dropdown.contains(event.target)) return;
+        dropdown.innerHTML = "";
+    });
+
 </script>
 {% endblock %}
 

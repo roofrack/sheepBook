@@ -544,12 +544,19 @@ body {
     color: #0f172a;
 }
 
+/* .form-actions { */
+/*     display: flex; */
+/*     align-items: center; */
+/*     gap: 0.65rem; */
+/*     margin-top: 1rem; */
+/* } */
 .form-actions {
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: 1fr 2fr;
     gap: 0.65rem;
-    margin-top: 1rem;
+    margin-top: 0.9rem;
 }
+
 .form-actions .btn-primary,
 .form-actions .btn-success {
     flex: 1 1 auto;

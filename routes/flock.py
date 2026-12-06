@@ -44,24 +44,55 @@ def fetch_animals_and_parents(conn: sqlite3.Connection, owner_filter: str = ""):
         """
     ).fetchall()
 
-    owners = [
+    default_owner, default_breed = get_flock_defaults(conn)
+
+    db_owners = [
         r["owner"]
         for r in conn.execute(
-            "SELECT DISTINCT owner FROM animals ORDER BY owner COLLATE NOCASE"
+            "SELECT DISTINCT trim(owner) AS owner FROM animals "
+            "WHERE owner IS NOT NULL AND trim(owner) != '' "
+            "ORDER BY owner COLLATE NOCASE"
         ).fetchall()
     ]
-    default_owner, _ = get_flock_defaults(conn)
-    if default_owner not in owners:
-        owners.insert(0, default_owner)
+    owners = list(dict.fromkeys([o for o in [default_owner, *db_owners] if o]))
 
-    return animals, dams, sires, owners
+    starter_breeds = [
+        # "Rideau Arcott",
+        # "Suffolk",
+        # "Dorset",
+        # "Texel",
+        # "Katahdin",
+        # "Dorper",
+        # "Cheviot",
+        # "Hampshire",
+        # "Canadian Arcott",
+        "Texel X Il-de-France",
+        "Bluefaced Leicester",
+        "Charollais",
+        "North Country Cheviot",
+    ]
+    db_breeds = [
+        r["breed"]
+        for r in conn.execute(
+            "SELECT DISTINCT trim(breed) AS breed FROM animals "
+            "WHERE breed IS NOT NULL AND trim(breed) != '' "
+            "ORDER BY breed COLLATE NOCASE"
+        ).fetchall()
+    ]
+    breeds = list(
+        dict.fromkeys([b for b in [default_breed, *db_breeds, *starter_breeds] if b])
+    )
+
+    return animals, dams, sires, owners, breeds
 
 
 @flock_bp.get("/")
 def index():
     owner_filter = (request.args.get("owner") or "").strip()
     with get_db() as conn:
-        animals, dams, sires, owners = fetch_animals_and_parents(conn, owner_filter)
+        animals, dams, sires, owners, breeds = fetch_animals_and_parents(
+            conn, owner_filter
+        )
         default_owner, default_breed = get_flock_defaults(conn)
     return render_template(
         "flock.html",
@@ -70,6 +101,7 @@ def index():
         dams=dams,
         sires=sires,
         owners=owners,
+        breeds=breeds,
         owner_filter=owner_filter,
         edit_animal=None,
         scanned_rfid="",
@@ -82,13 +114,14 @@ def index():
 @flock_bp.get("/animals/new-form")
 def new_animal_form():
     with get_db() as conn:
-        _, dams, sires, owners = fetch_animals_and_parents(conn)
+        _, dams, sires, owners, breeds = fetch_animals_and_parents(conn)
         default_owner, default_breed = get_flock_defaults(conn)
     return render_template(
         "_animal_form.html",
         dams=dams,
         sires=sires,
         owners=owners,
+        breeds=breeds,
         edit_animal=None,
         scanned_rfid="",
         scan_notice=None,
@@ -103,13 +136,14 @@ def edit_animal_form(animal_id: int):
         animal = conn.execute(
             "SELECT * FROM animals WHERE animal_id = ?", (animal_id,)
         ).fetchone()
-        _, dams, sires, owners = fetch_animals_and_parents(conn)
+        _, dams, sires, owners, breeds = fetch_animals_and_parents(conn)
         default_owner, default_breed = get_flock_defaults(conn)
     return render_template(
         "_animal_form.html",
         dams=dams,
         sires=sires,
         owners=owners,
+        breeds=breeds,
         edit_animal=animal,
         scanned_rfid="",
         scan_notice="Loaded animal record for editing.",
@@ -123,7 +157,7 @@ def scan_rfid_form():
     """Lookup scanned RFID tag: open existing animal for editing, or pre-fill new form."""
     rfid_tag = clean_rfid(request.args.get("rfid"))
     with get_db() as conn:
-        _, dams, sires, owners = fetch_animals_and_parents(conn)
+        _, dams, sires, owners, breeds = fetch_animals_and_parents(conn)
         default_owner, default_breed = get_flock_defaults(conn)
         existing = None
         if rfid_tag:
@@ -142,6 +176,7 @@ def scan_rfid_form():
             dams=dams,
             sires=sires,
             owners=owners,
+            breeds=breeds,
             edit_animal=existing,
             scanned_rfid="",
             scan_notice=f"Loaded {label} ({existing['owner']}, {existing['status']}) — tap Update Animal to save.",
@@ -154,6 +189,7 @@ def scan_rfid_form():
         dams=dams,
         sires=sires,
         owners=owners,
+        breeds=breeds,
         edit_animal=None,
         scanned_rfid=rfid_tag or "",
         scan_notice=f"New RFID tag {rfid_tag} scanned — enter Visual Tag & details to save."
@@ -170,7 +206,6 @@ def search_visual_tag():
     raw = (request.args.get("visual_tag") or "").strip()
     if not raw:
         return ""
-
     owner = (request.args.get("owner") or "").strip()
     formatted = format_visual_tag(raw) or raw.upper()
 
@@ -228,7 +263,7 @@ def lookup_visual_tag_enter():
         return ("", 204)
 
     with get_db() as conn:
-        _, dams, sires, owners = fetch_animals_and_parents(conn)
+        _, dams, sires, owners, breeds = fetch_animals_and_parents(conn)
         default_owner, default_breed = get_flock_defaults(conn)
         exact_matches = conn.execute(
             """
@@ -247,6 +282,7 @@ def lookup_visual_tag_enter():
             dams=dams,
             sires=sires,
             owners=owners,
+            breeds=breeds,
             edit_animal=existing,
             scanned_rfid="",
             scan_notice=f"Loaded {label} ({existing['owner']}, {existing['status']}) — tap Update Animal to save.",
@@ -261,7 +297,7 @@ def lookup_visual_tag_enter():
 def list_animals():
     owner_filter = (request.args.get("owner") or "").strip()
     with get_db() as conn:
-        animals, _, _, owners = fetch_animals_and_parents(conn, owner_filter)
+        animals, _, _, owners, _ = fetch_animals_and_parents(conn, owner_filter)
     return render_template(
         "_animals_list.html",
         animals=animals,
@@ -283,7 +319,7 @@ def add_animal():
     markings = (request.form.get("markings") or "").strip() or None
     if not visual_tag and not rfid_tag and not markings:
         with get_db() as conn:
-            animals, _, _, owners = fetch_animals_and_parents(conn)
+            animals, _, _, owners, _ = fetch_animals_and_parents(conn)
         return render_template(
             "_animals_list.html",
             animals=animals,
@@ -355,7 +391,7 @@ def add_animal():
             else:
                 error_msg = f"Database error: {err}"
 
-        animals, dams, sires, owners = fetch_animals_and_parents(conn)
+        animals, dams, sires, owners, breeds = fetch_animals_and_parents(conn)
 
     reset_form_html = ""
     if not error_msg:
@@ -364,6 +400,7 @@ def add_animal():
             dams=dams,
             sires=sires,
             owners=owners,
+            breeds=breeds,
             edit_animal=None,
             scanned_rfid="",
             scan_notice=None,
@@ -397,7 +434,7 @@ def update_animal(animal_id: int):
     markings = (request.form.get("markings") or "").strip() or None
     if not visual_tag and not rfid_tag and not markings:
         with get_db() as conn:
-            animals, _, _, owners = fetch_animals_and_parents(conn)
+            animals, _, _, owners, _ = fetch_animals_and_parents(conn)
         return render_template(
             "_animals_list.html",
             animals=animals,
@@ -498,14 +535,14 @@ def update_animal(animal_id: int):
             else:
                 error_msg = f"Database error: {err}"
 
-        animals, dams, sires, owners = fetch_animals_and_parents(conn)
+        animals, dams, sires, owners, breeds = fetch_animals_and_parents(conn)
 
-    reset_form_html = ""
     blank_form = render_template(
         "_animal_form.html",
         dams=dams,
         sires=sires,
         owners=owners,
+        breeds=breeds,
         edit_animal=None,
         scanned_rfid="",
         scan_notice=None,

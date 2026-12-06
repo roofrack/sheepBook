@@ -62,21 +62,22 @@
 
             <div id="rfid-feedback" class="span-full" style="min-height: 0.2rem; margin-top: -0.35rem;"></div>
 
-            <!-- Row 2: Owner + Sex -->
+            <!-- Row 2: Owner Dropdown + Sex -->
             <div class="field">
-                <input type="text"
-                       id="owner"
-                       name="owner"
-                       list="owner-list"
-                       value="{{ edit_animal.owner if edit_animal else default_owner }}"
-                       placeholder=" "
-                       required>
-                <label for="owner">Owner *</label>
-                <datalist id="owner-list">
+                {% set cur_owner = edit_animal.owner if edit_animal else default_owner %}
+                <select id="owner"
+                        name="owner"
+                        required
+                        onchange="if (this.value === '__new__') { const inp = document.createElement('input'); inp.type = 'text'; inp.id = 'owner'; inp.name = 'owner'; inp.required = true; inp.placeholder = ' '; inp.value = ''; this.replaceWith(inp); inp.focus(); }">
                     {% for o in owners %}
-                    <option value="{{ o }}">
+                    <option value="{{ o }}" {% if cur_owner == o %}selected{% endif %}>{{ o }}</option>
                     {% endfor %}
-                </datalist>
+                    {% if cur_owner and cur_owner not in owners %}
+                    <option value="{{ cur_owner }}" selected>{{ cur_owner }}</option>
+                    {% endif %}
+                    <option value="__new__">+ Add New Owner...</option>
+                </select>
+                <label for="owner">Owner *</label>
             </div>
 
             <div class="pill-group" role="radiogroup" aria-label="Sex">
@@ -114,13 +115,21 @@
                 <label for="status">Status *</label>
             </div>
 
-            <!-- Row 4: Breed + Markings -->
+            <!-- Row 4: Breed Dropdown + Markings -->
             <div class="field">
-                <input type="text"
-                       id="breed"
-                       name="breed"
-                       value="{{ edit_animal.breed or '' if edit_animal else default_breed }}"
-                       placeholder=" ">
+                {% set cur_breed = edit_animal.breed if edit_animal else default_breed %}
+                <select id="breed"
+                        name="breed"
+                        onchange="if (this.value === '__new__') { const inp = document.createElement('input'); inp.type = 'text'; inp.id = 'breed'; inp.name = 'breed'; inp.placeholder = ' '; inp.value = ''; this.replaceWith(inp); inp.focus(); }">
+                    <option value="">— Select Breed —</option>
+                    {% for b in breeds %}
+                    <option value="{{ b }}" {% if cur_breed == b %}selected{% endif %}>{{ b }}</option>
+                    {% endfor %}
+                    {% if cur_breed and cur_breed not in breeds %}
+                    <option value="{{ cur_breed }}" selected>{{ cur_breed }}</option>
+                    {% endif %}
+                    <option value="__new__">+ Custom Breed / Cross...</option>
+                </select>
                 <label for="breed">Breed / Cross</label>
             </div>
 
@@ -156,7 +165,7 @@
                         <option value="{{ s.animal_id }}" {% if edit_animal and edit_animal.sire_id == s.animal_id %}selected{% endif %}>
                             {{ s.owner }} - {{ s.visual_tag or s.name or ('ID #' ~ s.animal_id) }}
                         </option>
-                        {% endif %}
+                    {% endif %}
                     {% endfor %}
                 </select>
                 <label for="sire_id">Sire (Father)</label>
@@ -205,7 +214,6 @@
 
         {% if edit_animal %}
         <div class="form-actions">
-            <button type="submit" class="btn-primary">Update Animal</button>
             <button type="button"
                     class="btn-danger"
                     hx-get="/animals/new-form"
@@ -213,10 +221,10 @@
                     hx-swap="innerHTML">
                 Cancel
             </button>
+            <button type="submit" class="btn-primary">Update Animal</button>
         </div>
         {% else %}
         <div class="form-actions">
-            <button type="submit" class="btn-success">Save Animal</button>
             <button type="button"
                     class="btn-danger"
                     hx-get="/animals/new-form"
@@ -224,6 +232,7 @@
                     hx-swap="innerHTML">
                 Clear
             </button>
+            <button type="submit" class="btn-success">Save Animal</button>
         </div>
         {% endif %}
     </form>
