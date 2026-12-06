@@ -51,6 +51,16 @@
                                readonly
                                tabindex="-1">
                         <label for="rfid_tag">RFID Tag</label>
+                        {% if edit_animal %}
+                        <button type="button"
+                                id="unlock-rfid-btn"
+                                onclick="event.stopPropagation(); const inp = document.getElementById('rfid_tag'); inp.readOnly = false; inp.tabIndex = 0; inp.dataset.replacing = '1'; inp.style.pointerEvents = 'auto'; inp.placeholder = 'Scan or type new RFID'; inp.focus(); inp.select(); this.style.display = 'none';"
+                                style="position: absolute; top: 5px; right: 6px; background: rgba(255,255,255,0.22); color: #fff; border: 1px solid rgba(255,255,255,0.45); border-radius: 6px; padding: 2px 7px; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
+                            Replace
+                        </button>
+
+                        {% endif %}
+
                     </div>
                     <div id="rfid-click-warning"
                          class="search-dropdown"

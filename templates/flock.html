@@ -47,7 +47,6 @@
     {% include "_animals_list.html" %}
 </div>
 {% endblock %}
-
 {% block scripts %}
 <script>
     // Always capitalize letters and place all numbers before letters (e.g. "y42" -> "42Y")
@@ -61,19 +60,39 @@
     }
 
     document.addEventListener("input", (event) => {
-        if (event.target && event.target.id === "visual_tag") {
+        if (!event.target) return;
+
+        if (event.target.id === "visual_tag") {
             const el = event.target;
             const formatted = formatVisualTagLive(el.value);
             if (formatted && formatted !== el.value) {
                 el.value = formatted;
             }
         }
+
+        // Keep manual replacement RFID entry strictly numeric and capped at 15 digits
+        if (event.target.id === "rfid_tag") {
+            const digitsOnly = event.target.value.replace(/\D/g, "").slice(0, 15);
+            if (digitsOnly !== event.target.value) {
+                event.target.value = digitsOnly;
+            }
+        }
     });
 
-    // When Gallagher HR4 wand scans a tag via SSE, load or pre-fill the animal form
+    // When Gallagher HR4 wand scans a tag via SSE:
+    // - If replacing a lost tag on the currently open sheep, drop the new tag right into #rfid_tag
+    // - Otherwise, look up or pre-fill the animal form
     window.addEventListener("rfid:scan", (event) => {
         const tag = event.detail && event.detail.tag;
         if (!tag) return;
+
+        const rfidInput = document.getElementById("rfid_tag");
+        if (rfidInput && rfidInput.dataset.replacing === "1") {
+            rfidInput.value = tag;
+            rfidInput.focus();
+            return;
+        }
+
         htmx.ajax("GET", `/animals/scan-rfid?rfid=${encodeURIComponent(tag)}`, {
             target: "#animal-form-card",
             swap: "innerHTML"
@@ -157,7 +176,7 @@
         dropdown.innerHTML = "";
     });
 
-    // Only validate + ask confirmation when #animal-form itself is submitted
+    // Validate identifiers + 15-digit RFID + ask confirmation when #animal-form is submitted
     document.body.addEventListener("htmx:confirm", (event) => {
         if (!event.detail.elt || event.detail.elt.id !== "animal-form") return;
 
@@ -168,6 +187,19 @@
             event.preventDefault();
             alert("Please enter at least one identifier: Visual Tag, RFID Tag, or Markings.");
             document.getElementById("visual_tag")?.focus();
+            return;
+        }
+
+        if (r && !/^\d{15}$/.test(r)) {
+            event.preventDefault();
+            alert(`RFID Tag must be exactly 15 digits (currently ${r.length} digit${r.length === 1 ? "" : "s"}).`);
+            const rfidEl = document.getElementById("rfid_tag");
+            if (rfidEl) {
+                rfidEl.readOnly = false;
+                rfidEl.dataset.replacing = "1";
+                rfidEl.style.pointerEvents = "auto";
+                setTimeout(() => rfidEl.focus(), 50);
+            }
             return;
         }
 
