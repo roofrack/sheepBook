@@ -8,11 +8,13 @@ from db import init_db, auto_backup_db
 from scanner import scanner_bp, scanner_background_worker, scan_lock, latest_scan
 from routes.flock import flock_bp
 from routes.settings import settings_bp
+from routes.movements import movements_bp
 
 app = Flask(__name__)
 app.register_blueprint(scanner_bp)
 app.register_blueprint(flock_bp)
 app.register_blueprint(settings_bp)
+app.register_blueprint(movements_bp)
 
 
 @app.context_processor
@@ -48,4 +50,7 @@ if __name__ == "__main__":
     else:
         logging.getLogger("waitress").setLevel(logging.ERROR)
         print("sheepBook running on Waitress -> http://0.0.0")
-        serve(app, host="0.0.0.0", port=5000, threads=8, channel_timeout=30)
+        try:
+            serve(app, host="0.0.0.0", port=5000, threads=32, channel_timeout=30)
+        except KeyboardInterrupt:
+            print("\nsheepBook stopped.")

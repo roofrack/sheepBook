@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+{% block title %}Movements — sheepBook{% endblock %}
+
+{% block content %}
+{% if error_msg %}
+<div class="alert-err" style="font-size: 0.95rem; font-weight: 800; border-width: 2px;">{{ error_msg }}</div>
+{% endif %}
+
+{% if success_msg %}
+<div id="move-toast"
+     style="position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); z-index: 90; background: #15803d; color: #ffffff; padding: 0.65rem 1.1rem; border-radius: 999px; font-size: 0.88rem; font-weight: 700; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.35); max-width: 92vw; text-align: center; pointer-events: none;">
+    ✓ {{ success_msg }}
+</div>
+<script>
+    setTimeout(() => {
+        const t = document.getElementById("move-toast");
+        if (t) {
+            t.style.transition = "opacity 0.45s ease";
+            t.style.opacity = "0";
+            setTimeout(() => t.remove(), 450);
+        }
+    }, 3000);
+</script>
+{% endif %}
+
+{% if active_movement %}
+<!-- ACTIVE TRAILER LOAD (ROYAL BLUE CHUTE MODE) -->
+<div class="card" style="border: 2px solid #2563eb;">
+    <div style="background: #2563eb; color: #ffffff; border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 0.85rem; box-shadow: 0 6px 14px -2px rgba(37, 99, 235, 0.35);">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+            <div>
+                <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.9;">
+                    Active Load · {{ movement_labels.get(active_movement.movement_type, active_movement.movement_type) }}
+                </div>
+                <div style="font-size: 1.15rem; font-weight: 900; margin-top: 0.1rem;">
+                    {{ active_movement.destination_name or 'Unspecified Destination' }}
+                </div>
+                <div style="font-size: 0.8rem; opacity: 0.9; margin-top: 0.15rem;">
+                    {{ active_movement.movement_date }}
+                    {% if active_movement.origin_pid %} · From PID: {{ active_movement.origin_pid }}{% endif %}
+                    {% if active_movement.destination_pid %} · To PID: {{ active_movement.destination_pid }}{% endif %}
+                    {% if active_movement.manifest_number %} · Manifest #{{ active_movement.manifest_number }}{% endif %}
+                </div>
+            </div>
+            <div style="background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); border-radius: 10px; padding: 0.45rem 0.75rem; text-align: center; min-width: 74px;">
+                <div style="font-size: 1.45rem; font-weight: 900; line-height: 1.05;">{{ manifest_animals|length }}</div>
+                <div style="font-size: 0.68rem; font-weight: 800; text-transform: uppercase;">Head</div>
+            </div>
+        </div>
+        <div style="margin-top: 0.65rem; padding-top: 0.55rem; border-top: 1px solid rgba(255,255,255,0.25); font-size: 0.82rem; font-weight: 700;">
+            Chute Mode Active — Scan sheep back-to-back with your Gallagher HR4 wand to add immediately.
+        </div>
+    </div>
+
+    <!-- Hidden form auto-submitted when Gallagher HR4 wand scans an RFID tag -->
+    <form id="wand-scan-form" method="post" action="/movements/{{ active_movement.movement_id }}/scan" style="display: none;">
+        <input type="hidden" id="scanned-rfid-input" name="rfid" value="">
+        <input type="hidden" name="default_price" value="{{ default_price }}">
+    </form>
+
+    <!-- Action Row: Close Load + Optional Manual Add Toggle -->
+    <div style="display: flex; gap: 0.55rem; align-items: center; margin-bottom: 0.85rem;">
+        <form method="post" action="/movements/{{ active_movement.movement_id }}/close" style="flex: 1; margin: 0;">
+            <button type="submit"
+                    class="btn-danger"
+                    style="width: 100%; height: 44px;">
+                Close Load
+            </button>
+        </form>
+        <button type="button"
+                onclick="const box = document.getElementById('manual-add-box'); box.style.display = box.style.display === 'none' ? 'block' : 'none';"
+                style="flex: 1; height: 44px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 10px; font-size: 0.9rem; font-weight: 700; cursor: pointer;">
+            + Add Manually
+        </button>
+    </div>
+
+    <!-- Collapsible Edit Load Details Drawer -->
+    <details style="margin-bottom: 0.85rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.55rem 0.75rem;">
+        <summary style="font-size: 0.85rem; font-weight: 700; color: #334155; cursor: pointer;">
+            Edit Load Details (Date, PIDs, Destination, Manifest #, Notes)
+        </summary>
+        <form method="post" action="/movements/{{ active_movement.movement_id }}/update" style="margin-top: 0.75rem;">
+            <input type="hidden" name="default_price" value="{{ default_price }}">
+            <div class="form-grid">
+                <div class="field">
+                    <input type="date" id="edit_movement_date" name="movement_date" value="{{ active_movement.movement_date }}" required placeholder=" ">
+                    <label for="edit_movement_date">Movement Date *</label>
+                </div>
+
+                <div class="field">
+                    <select id="edit_movement_type" name="movement_type" required>
+                        {% for val, lbl in movement_labels.items() %}
+                        <option value="{{ val }}" {% if active_movement.movement_type == val %}selected{% endif %}>{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                    <label for="edit_movement_type">Movement Type *</label>
+                </div>
+
+                <div class="field">
+                    <input type="text" id="edit_origin_pid" name="origin_pid" value="{{ active_movement.origin_pid or '' }}" placeholder=" ">
+                    <label for="edit_origin_pid">Origin PID</label>
+                </div>
+
+                <div class="field">
+                    <input type="text" id="edit_destination_pid" name="destination_pid" value="{{ active_movement.destination_pid or '' }}" placeholder=" ">
+                    <label for="edit_destination_pid">Destination PID</label>
+                </div>
+
+                <div class="field span-full">
+                    <select id="edit_destination_select"
+                            name="destination_name"
+                            onchange="toggleCustomDestination('edit_destination_select', 'edit_custom_dest_wrap', 'edit_custom_dest_input')">
+                        <option value="">— Select Destination —</option>
+                        {% for dest in destinations %}
+                        <option value="{{ dest }}" {% if active_movement.destination_name == dest %}selected{% endif %}>{{ dest }}</option>
+                        {% endfor %}
+                        {% if active_movement.destination_name and active_movement.destination_name not in destinations %}
+                        <option value="{{ active_movement.destination_name }}" selected>{{ active_movement.destination_name }}</option>
+                        {% endif %}
+                        <option value="__new__">+ New Destination...</option>
+                    </select>
+                    <label for="edit_destination_select">Destination (Abattoir, Buyer, Pasture)</label>
+                </div>
+
+                <div class="field span-full" id="edit_custom_dest_wrap" style="display: none;">
+                    <input type="text" id="edit_custom_dest_input" name="" placeholder=" ">
+                    <label for="edit_custom_dest_input">New Destination Name *</label>
+                </div>
+
+                <div class="field span-full">
+                    <input type="text" id="edit_manifest_number" name="manifest_number" value="{{ active_movement.manifest_number or '' }}" placeholder=" ">
+                    <label for="edit_manifest_number">Manifest #</label>
+                </div>
+
+                <div class="field span-full">
+                    <input type="text" id="edit_notes" name="notes" value="{{ active_movement.notes or '' }}" placeholder=" ">
+                    <label for="edit_notes">Notes</label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-primary" style="margin-top: 0.75rem;">Save Load Details</button>
+        </form>
+    </details>
+ <!-- Hidden Manual Add Picker -->
+    <form id="manual-add-box"
+          method="post"
+          action="/movements/{{ active_movement.movement_id }}/add-animal"
+          style="display: none; margin-bottom: 0.85rem;">
+        <input type="hidden" name="default_price" value="{{ default_price }}">
+        <div class="form-grid">
+            <div class="field span-full">
+                <select id="manual_animal_id"
+                        name="animal_id"
+                        onchange="if (this.value) this.form.submit();">
+                    <option value="">— Select Animal ({{ available_animals|length }} eligible) —</option>
+                    {% for a in available_animals %}
+                    <option value="{{ a.animal_id }}">
+                        {{ a.visual_tag or a.markings or ('#' ~ a.animal_id) }} ({{ a.owner }} · {{ a.sex }}){% if a.rfid_tag %} · {{ a.rfid_tag[-6:] }}{% endif %}{% if a.active_withdrawal %} [WITHDRAWAL: {{ a.active_withdrawal }}]{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+                <label for="manual_animal_id">Add Animal by Tag</label>
+            </div>
+        </div>
+    </form>
+
+    <!-- Loaded Manifest Table -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin: 0.9rem 0 0.5rem;">
+        <h3 class="card-title" style="margin: 0;">Loaded Manifest ({{ manifest_animals|length }})</h3>
+        {% if manifest_animals %}
+        <a href="/movements/{{ active_movement.movement_id }}/export.csv"
+           style="font-size: 0.8rem; font-weight: 700; color: #2563eb; text-decoration: none; padding: 0.3rem 0.6rem; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff;">
+            Export CSV
+        </a>
+        {% endif %}
+    </div>
+
+    {% if manifest_animals %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Tag / RFID</th>
+                    <th>Owner</th>
+                    <th>Price / Carcass</th>
+                    <th style="text-align: right;">Remove</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in manifest_animals %}
+                <tr>
+                    <td>
+                        <strong>{{ m.visual_tag or m.markings or ('#' ~ m.animal_id) }}</strong>
+                        <span class="sex-badge sex-{{ m.sex }}" style="margin-left: 0.25rem;">{{ m.sex }}</span>
+                        {% if m.rfid_tag %}
+                        <div style="font-size: 0.72rem; color: #64748b; font-family: ui-monospace, monospace;">{{ m.rfid_tag }}</div>
+                        {% endif %}
+                    </td>
+                    <td>{{ m.owner }}</td>
+                    <td>
+                        <form method="post"
+                              action="/movements/{{ active_movement.movement_id }}/animal/{{ m.animal_id }}/update"
+                              style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+                            <input type="hidden" name="default_price" value="{{ default_price }}">
+                            <input type="number"
+                                   step="0.01"
+                                   name="price"
+                                   value="{{ m.price if m.price is not none else '' }}"
+                                   placeholder="$"
+                                   aria-label="Price"
+                                   onchange="this.form.submit()"
+                                   style="width: 72px; padding: 0.25rem 0.35rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 16px;">
+                            {% if active_movement.movement_type == 'abattoir' %}
+                            <input type="number"
+                                   step="0.1"
+                                   name="carcass_weight_lbs"
+                                   value="{{ m.carcass_weight_lbs if m.carcass_weight_lbs is not none else '' }}"
+                                   placeholder="lbs"
+                                   aria-label="Carcass weight lbs"
+                                   onchange="this.form.submit()"
+                                   style="width: 72px; padding: 0.25rem 0.35rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 16px;">
+                            {% endif %}
+                        </form>
+                    </td>
+                    <td style="text-align: right;">
+                        <form method="post"
+                              action="/movements/{{ active_movement.movement_id }}/animal/{{ m.animal_id }}/remove"
+                              onsubmit="return confirm('Remove {{ m.visual_tag or m.rfid_tag or ('#' ~ m.animal_id) }} from this load?');">
+                            <input type="hidden" name="default_price" value="{{ default_price }}">
+                            <button type="submit"
+                                    style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; padding: 0.25rem 0.5rem; font-size: 0.76rem; font-weight: 700; cursor: pointer;">
+                                Remove
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="margin: 0; font-size: 0.88rem; color: #64748b;">
+        No animals loaded yet — scan your first sheep with the Gallagher HR4 wand or tap + Add Manually above.
+    </p>
+    {% endif %}
+
+    <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end;">
+        <form method="post"
+              action="/movements/{{ active_movement.movement_id }}/delete"
+              onsubmit="return confirm('Delete this entire {{ movement_labels.get(active_movement.movement_type, active_movement.movement_type) }} load ({{ manifest_animals|length }} head) and restore all animals to their previous status?');">
+            <button type="submit"
+                    style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 8px; padding: 0.42rem 0.75rem; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
+                Delete Entire Load
+            </button>
+        </form>
+    </div>
+</div>
+{% else %}
+<!-- START NEW TRAILER LOAD (EMERALD GREEN) -->
+<div class="card">
+    <div style="background: #16a34a; color: #ffffff; border-radius: 10px; padding: 0.75rem 0.95rem; margin-bottom: 0.85rem; box-shadow: 0 6px 14px -2px rgba(22, 163, 74, 0.35);">
+        <div style="font-size: 1.05rem; font-weight: 800;">Start New Movement / Trailer Load</div>
+        <div style="font-size: 0.8rem; opacity: 0.92;">Create a load first, then scan 1–25+ animals back-to-back in the chute.</div>
+    </div>
+
+    <form method="post" action="/movements" id="new-movement-form">
+        <div class="form-grid">
+            <div class="field">
+                <input type="date" id="movement_date" name="movement_date" value="{{ today }}" required placeholder=" ">
+                <label for="movement_date">Movement Date *</label>
+            </div>
+
+            <div class="field">
+                <select id="movement_type" name="movement_type" required onchange="syncPidDirection(this.value)">
+                    <option value="abattoir" selected>Abattoir</option>
+                    <option value="sale">Sale</option>
+                    <option value="pasture_out">Pasture Out</option>
+                    <option value="pasture_in">Pasture In</option>
+                    <option value="purchase">Purchase</option>
+                    <option value="death_disposal">Death Disposal</option>
+                </select>
+                <label for="movement_type">Movement Type *</label>
+            </div>
+
+            <div class="field">
+                <input type="text" id="origin_pid" name="origin_pid" value="{{ farm_pid }}" placeholder=" ">
+                <label for="origin_pid">Origin PID</label>
+            </div>
+
+            <div class="field">
+                <input type="text" id="destination_pid" name="destination_pid" value="" placeholder=" ">
+                <label for="destination_pid">Destination PID</label>
+            </div>
+
+            <div class="field span-full">
+                <select id="destination_select"
+                        name="destination_name"
+                        onchange="toggleCustomDestination('destination_select', 'custom_dest_wrap', 'custom_dest_input')">
+                    <option value="">— Select Destination —</option>
+                    {% for dest in destinations %}
+                    <option value="{{ dest }}">{{ dest }}</option>
+                    {% endfor %}
+                    <option value="__new__">+ New Destination...</option>
+                </select>
+                <label for="destination_select">Destination (Abattoir, Buyer, Pasture)</label>
+            </div>
+
+            <div class="field span-full" id="custom_dest_wrap" style="display: none;">
+                <input type="text" id="custom_dest_input" name="" placeholder=" ">
+                <label for="custom_dest_input">New Destination Name *</label>
+            </div>
+
+            <div class="field">
+                <input type="text" id="manifest_number" name="manifest_number" placeholder=" ">
+                <label for="manifest_number">Manifest # (Optional)</label>
+            </div>
+
+            <div class="field">
+                <input type="number" step="0.01" id="default_price" name="default_price" placeholder=" ">
+                <label for="default_price">Default $/Head (Optional)</label>
+            </div>
+
+            <div class="field span-full">
+                <input type="text" id="notes" name="notes" placeholder=" ">
+                <label for="notes">Notes (Trucker, Lot, etc.)</label>
+            </div>
+        </div>
+
+        <button type="submit" class="btn-success">Start Load &amp; Begin Scanning</button>
+    </form>
+</div>
+
+<!-- RECENT MOVEMENTS / LOADS (Shown only when no load is open) -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Recent Loads ({{ recent_movements|length }})</h2>
+    </div>
+
+    {% if recent_movements %}
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date / Type</th>
+                    <th>Destination</th>
+                    <th>Head</th>
+                    <th style="text-align: right;">Open</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for mv in recent_movements %}
+                <tr>
+                    <td>
+                        <strong>{{ mv.movement_date }}</strong>
+                        <div style="font-size: 0.76rem; font-weight: 700; color: #2563eb;">
+                            {{ movement_labels.get(mv.movement_type, mv.movement_type) }}
+                        </div>
+                    </td>
+                    <td>
+                        {{ mv.destination_name or '—' }}
+                        {% if mv.manifest_number %}
+                        <div style="font-size: 0.74rem; color: #64748b;">Manifest #{{ mv.manifest_number }}</div>
+                        {% endif %}
+                    </td>
+                    <td><strong>{{ mv.head_count }}</strong></td>
+                    <td style="text-align: right;">
+                        <a href="/movements?load_id={{ mv.movement_id }}" class="edit-btn">Open</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="margin: 0; font-size: 0.88rem; color: #64748b;">
+        No movements logged yet. Create your first load above.
+    </p>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const FARM_PID = {{ farm_pid | tojson }};
+
+    function syncPidDirection(type) {
+        const originEl = document.getElementById("origin_pid");
+        const destEl = document.getElementById("destination_pid");
+        if (!originEl || !destEl) return;
+
+        if (type === "pasture_in" || type === "purchase") {
+            if (originEl.value === FARM_PID) originEl.value = "";
+            if (!destEl.value) destEl.value = FARM_PID;
+        } else {
+            if (destEl.value === FARM_PID) destEl.value = "";
+            if (!originEl.value) originEl.value = FARM_PID;
+        }
+    }
+
+    function toggleCustomDestination(selectId, wrapId, inputId) {
+        const sel = document.getElementById(selectId);
+        const wrap = document.getElementById(wrapId);
+        const inp = document.getElementById(inputId);
+        if (!sel || !wrap || !inp) return;
+
+        if (sel.value === "__new__") {
+            wrap.style.display = "block";
+            sel.name = "";
+            inp.name = "destination_name";
+            inp.required = true;
+            inp.focus();
+        } else {
+            wrap.style.display = "none";
+            sel.name = "destination_name";
+            inp.name = "";
+            inp.required = false;
+            inp.value = "";
+        }
+    }
+
+    window.addEventListener("rfid:scan", (event) => {
+        const tag = event.detail && event.detail.tag;
+        if (!tag) return;
+
+        const scanForm = document.getElementById("wand-scan-form");
+        const scanInput = document.getElementById("scanned-rfid-input");
+        if (scanForm && scanInput) {
+            scanInput.value = tag;
+            scanForm.submit();
+        } else {
+            alert(`RFID tag ${tag} scanned — tap "Start Load & Begin Scanning" first to load sheep onto a trailer.`);
+        }
+    });
+</script>
+{% endblock %}

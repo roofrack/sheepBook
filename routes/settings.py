@@ -19,6 +19,7 @@ def load_settings_context(conn: sqlite3.Connection) -> dict:
         "default_owner": prefs.get("default_owner", "Own"),
         "default_breed": prefs.get("default_breed", ""),
         "weight_unit": prefs.get("weight_unit", "kg"),
+        "premises_id": prefs.get("premises_id", ""),
         "medications": medications,
     }
 
@@ -35,6 +36,7 @@ def save_preferences():
     default_owner = (request.form.get("default_owner") or "").strip() or "Own"
     default_breed = (request.form.get("default_breed") or "").strip()
     weight_unit = (request.form.get("weight_unit") or "kg").strip()
+    premises_id = (request.form.get("premises_id") or "").strip().upper()
     if weight_unit not in ("kg", "lbs"):
         weight_unit = "kg"
 
@@ -43,6 +45,7 @@ def save_preferences():
             ("default_owner", default_owner),
             ("default_breed", default_breed),
             ("weight_unit", weight_unit),
+            ("premises_id", premises_id),
         ):
             conn.execute(
                 """

@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}sheepBook{% endblock %}</title>
-    <link rel="stylesheet" href="/static/base.css?v=16">
+    <link rel="stylesheet" href="/static/base.css?v=26">
     <script src="/static/htmx.min.js"></script>
 </head>
 <body>
@@ -19,51 +19,85 @@
                     <span class="scanner-pill"><span class="dot-off">○</span> Reader Offline</span>
                     {% endif %}
                 </div>
-                {% if active_tab == 'settings' %}
-                <a href="{{ return_to or '/' }}"
-                   class="gear-btn active"
-                   aria-label="Back to previous tab"
-                   title="Close Settings">
-                {% else %}
-                <a href="/settings?next={{ request.path | urlencode }}"
-                   class="gear-btn"
-                   aria-label="Settings"
-                   title="Settings">
-                {% endif %}
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="3"/>
-                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                {% set on_settings = request.path.startswith('/settings') %}
+                <a href="{{ '/' if on_settings else '/settings' }}"
+                   class="gear-btn {{ 'active' if on_settings else '' }}"
+                   title="{{ 'Back to Flock' if on_settings else 'Settings & Medications' }}"
+                   aria-label="{{ 'Back to Flock' if on_settings else 'Settings & Medications' }}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                     </svg>
                 </a>
             </div>
         </div>
-        <nav class="nav-tabs">
-            <a href="/" class="{{ 'active' if active_tab == 'flock' else '' }}">Flock</a>
+        <nav class="nav-tabs" aria-label="Primary">
+            <a href="/" class="{{ 'active' if request.path == '/' else '' }}">Flock</a>
             <a href="#" class="disabled">Lambing</a>
             <a href="#" class="disabled">Weights</a>
             <a href="#" class="disabled">Treatments</a>
-            <a href="#" class="disabled">Movements</a>
-        </nav>
-        <div id="server-offline-banner" style="display: none; background: #dc2626; color: #ffffff; text-align: center; font-size: 0.82rem; font-weight: 700; padding: 0.4rem 0.75rem; margin-top: 0.45rem; border-radius: 8px;">
-            ⚠ Server Offline — Do not save until reconnected
-        </div>
+            <a href="/movements" class="{{ 'active' if request.path.startswith('/movements') else '' }}">Movements</a>
 
+        </nav>
     </header>
 
     <main class="container">
+        <div id="server-offline-banner" style="display: none; background: #dc2626; color: #ffffff; text-align: center; font-size: 0.85rem; font-weight: 700; padding: 0.55rem 0.75rem; margin-bottom: 0.75rem; border-radius: 10px;">
+            ⚠ Server Offline — Do not save until reconnected
+        </div>
         {% block content %}{% endblock %}
     </main>
 
     <script>
-        (function initScannerStream() {
-            let evtSource = null;
+        let scannerES = null;
+        let wasOffline = false;
 
-            function connect() {
-                if (evtSource) evtSource.close();
-                evtSource = new EventSource("/scanner-stream");
-                evtSource.onmessage = (event) => {
+        function setServerOffline(isOffline) {
+            const banner = document.getElementById("server-offline-banner");
+            const statusEl = document.getElementById("scanner-status");
+            if (banner) banner.style.display = isOffline ? "block" : "none";
+
+            if (isOffline) {
+                wasOffline = true;
+                if (statusEl) {
+                    statusEl.innerHTML = '<span class="scanner-pill"><span style="color:#ef4444;">●</span> Server Offline</span>';
+                }
+            } else {
+                if (statusEl && statusEl.textContent.includes("Server Offline")) {
+                    statusEl.innerHTML = '<span class="scanner-pill"><span class="dot-off">○</span> Reader Offline</span>';
+                }
+                if (wasOffline) {
+                    wasOffline = false;
+                    initScannerStream();
+                }
+            }
+        }
+
+        async function checkServerHealth() {
+            try {
+                const res = await fetch("/", { method: "GET", cache: "no-store" });
+                setServerOffline(!res.ok);
+            } catch (e) {
+                setServerOffline(true);
+            }
+        }
+
+        function initScannerStream() {
+            if (scannerES) {
+                try { scannerES.close(); } catch (e) {}
+            }
+            const statusEl = document.getElementById("scanner-status");
+            const es = new EventSource("/scanner-stream");
+            scannerES = es;
+
+            es.onopen = () => {
+                setServerOffline(false);
+            };
+
+            es.onmessage = (event) => {
+                setServerOffline(false);
+                try {
                     const msg = JSON.parse(event.data);
-                    const statusEl = document.getElementById("scanner-status");
                     if (statusEl) {
                         const label = msg.device_name || "Reader Connected";
                         statusEl.innerHTML = msg.connected
@@ -73,20 +107,21 @@
                     if (msg.type === "scan" && msg.tag) {
                         window.dispatchEvent(new CustomEvent("rfid:scan", { detail: { tag: msg.tag } }));
                     }
-                };
-            }
+                } catch (e) {}
+            };
 
-            connect();
-            document.addEventListener("visibilitychange", () => {
-                if (!document.hidden) connect();
-            });
-            window.addEventListener("pagehide", () => {
-                if (evtSource) {
-                    evtSource.close();
-                    evtSource = null;
-                }
-            });
-        })();
+            es.onerror = () => {
+                setServerOffline(true);
+            };
+        }
+
+        document.body.addEventListener("htmx:sendError", () => {
+            setServerOffline(true);
+            alert("Server Offline: Your connection to sheepBook was lost. Please check Wi-Fi or the server before saving.");
+        });
+
+        setInterval(checkServerHealth, 5000);
+        initScannerStream();
     </script>
     {% block scripts %}{% endblock %}
 </body>

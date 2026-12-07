@@ -147,6 +147,12 @@ def scanner_background_worker() -> None:
             time.sleep(4)
 
 
+@scanner_bp.get("/health")
+def health_check():
+    """Lightweight 0-DB health check for the browser offline monitor."""
+    return ("ok", 200)
+
+
 @scanner_bp.get("/scanner-stream")
 def scanner_stream():
     """Server-Sent Events (SSE) stream: pushes reader status & scans immediately."""
@@ -159,9 +165,10 @@ def scanner_stream():
 
         yield f"data: {json.dumps({'type': 'status', 'connected': last_conn, 'device_name': last_name})}\n\n"
 
+        last_ping = time.monotonic()
         try:
             while True:
-                time.sleep(0.05)
+                time.sleep(0.1)
                 with scan_lock:
                     seq = latest_scan["seq"]
                     tag = latest_scan["tag"]
@@ -171,12 +178,18 @@ def scanner_stream():
                 if conn != last_conn or name != last_name:
                     last_conn = conn
                     last_name = name
+                    last_ping = time.monotonic()
                     yield f"data: {json.dumps({'type': 'status', 'connected': conn, 'device_name': name})}\n\n"
 
-                if seq > last_seq and tag:
+                elif seq > last_seq and tag:
                     last_seq = seq
+                    last_ping = time.monotonic()
                     yield f"data: {json.dumps({'type': 'scan', 'tag': tag, 'connected': conn, 'device_name': name})}\n\n"
-        except GeneratorExit:
+
+                elif time.monotonic() - last_ping >= 2.0:
+                    last_ping = time.monotonic()
+                    yield ": ping\n\n"
+        except (GeneratorExit, BrokenPipeError, ConnectionResetError):
             return
 
     return Response(

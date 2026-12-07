@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{% block title %}sheepBook{% endblock %}</title>
-    <link rel="stylesheet" href="/static/base.css?v=26">
+    <link rel="stylesheet" href="/static/base.css?v=31">
     <script src="/static/htmx.min.js"></script>
 </head>
 <body>
@@ -26,17 +26,28 @@
                    aria-label="{{ 'Back to Flock' if on_settings else 'Settings & Medications' }}">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="3"></circle>
-                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                     </svg>
                 </a>
             </div>
         </div>
+        {% set on_more = request.path.startswith('/weights') or request.path.startswith('/treatments') %}
         <nav class="nav-tabs" aria-label="Primary">
             <a href="/" class="{{ 'active' if request.path == '/' else '' }}">Flock</a>
             <a href="#" class="disabled">Lambing</a>
-            <a href="#" class="disabled">Weights</a>
-            <a href="#" class="disabled">Treatments</a>
-            <a href="#" class="disabled">Movements</a>
+            <a href="/movements" class="{{ 'active' if request.path.startswith('/movements') else '' }}">Movements</a>
+            <div class="nav-more">
+                <button type="button"
+                        id="nav-more-btn"
+                        class="nav-more-btn {{ 'active' if on_more else '' }}"
+                        onclick="event.stopPropagation(); const m = document.getElementById('nav-more-menu'); m.style.display = m.style.display === 'block' ? 'none' : 'block';">
+                    More ▾
+                </button>
+                <div id="nav-more-menu" class="nav-more-menu">
+                    <a href="#" class="disabled">Weights</a>
+                    <a href="#" class="disabled">Treatments</a>
+                </div>
+            </div>
         </nav>
     </header>
 
@@ -74,7 +85,7 @@
 
         async function checkServerHealth() {
             try {
-                const res = await fetch("/", { method: "GET", cache: "no-store" });
+                const res = await fetch("/health", { method: "GET", cache: "no-store" });
                 setServerOffline(!res.ok);
             } catch (e) {
                 setServerOffline(true);
@@ -119,7 +130,22 @@
             alert("Server Offline: Your connection to sheepBook was lost. Please check Wi-Fi or the server before saving.");
         });
 
-        setInterval(checkServerHealth, 5000);
+        document.addEventListener("pointerdown", (e) => {
+            const wrap = document.querySelector(".nav-more");
+            const menu = document.getElementById("nav-more-menu");
+            if (wrap && menu && !wrap.contains(e.target)) {
+                menu.style.display = "none";
+            }
+        });
+
+        window.addEventListener("pagehide", () => {
+            if (scannerES) {
+                try { scannerES.close(); } catch (e) {}
+                scannerES = null;
+            }
+        });
+
+        setInterval(checkServerHealth, 10000);
         initScannerStream();
     </script>
     {% block scripts %}{% endblock %}
