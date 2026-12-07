@@ -57,7 +57,7 @@ Tech Stack
 1. Sqlite3
 2. Python
 3. Flask
-5. Pico.css?
+5. Pico.css? This did not work well with my setup
 6. Waitress server
 
 
