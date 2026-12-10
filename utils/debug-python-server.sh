@@ -6,7 +6,7 @@
 # Use a python virtual enviroment by going to your project directory and using `python -m venv .venv`
 # to activate use `source .venv/bin/activate` to deactivate use `deactivate`
 
-# source .venv/bin/activate
+source .venv/bin/activate
 
 # use the debug one for developing
 FLASK_DEBUG=1 systemd-inhibit --what=handle-lid-switch --who="Flask App" --why="Running local server" python app.py

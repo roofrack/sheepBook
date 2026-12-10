@@ -44,6 +44,121 @@ def check_withdrawal_block(
     ).fetchone()
 
 
+# Status an animal must currently have before it can be put on a load.
+MOVEMENT_SOURCE_STATUSES = {
+    "abattoir": ("active",),
+    "sale": ("active",),
+    "pasture_out": ("active",),
+    "pasture_in": ("off_farm",),
+    "purchase": ("off_farm",),
+    "death_disposal": ("active", "off_farm"),
+}
+
+# Status a load gives its animals while it is the latest movement on the animal.
+MOVEMENT_TARGET_STATUS = {
+    "abattoir": "processed",
+    "sale": "sold",
+    "pasture_out": "off_farm",
+    "pasture_in": "active",
+    "purchase": "active",
+    "death_disposal": "deceased",
+}
+
+# If the latest movement is removed, what was the animal before that movement?
+MOVEMENT_REVERSE_FALLBACK = {
+    "pasture_in": "off_farm",
+    "purchase": "off_farm",
+}
+
+
+def validate_animal_status(movement: sqlite3.Row, animal: sqlite3.Row) -> str | None:
+    """Return a friendly error when an animal is not eligible for this load."""
+    allowed = MOVEMENT_SOURCE_STATUSES.get(movement["movement_type"], ())
+    if animal["status"] in allowed:
+        return None
+
+    label = (
+        animal["visual_tag"]
+        or animal["rfid_tag"]
+        or f"ID #{animal['animal_id']}"
+    )
+    movement_label = MOVEMENT_LABELS.get(
+        movement["movement_type"], movement["movement_type"]
+    )
+    expected = " or ".join(f"'{status}'" for status in allowed)
+    return (
+        f"Cannot load {label} ({animal['owner']}) as {movement_label}: "
+        f"current status is '{animal['status']}', but {expected} is required."
+    )
+
+
+def movement_drives_status(
+    conn: sqlite3.Connection, animal_id: int, movement_type: str, movement_date: str
+) -> bool:
+    """True when the animal's current status still reflects this movement."""
+    target = MOVEMENT_TARGET_STATUS.get(movement_type)
+    if not target:
+        return False
+
+    animal = conn.execute(
+        "SELECT status, death_date FROM animals WHERE animal_id = ?", (animal_id,)
+    ).fetchone()
+    if not animal or animal["status"] != target:
+        return False
+
+    if movement_type == "death_disposal" and animal["death_date"] != movement_date:
+        return False
+    return True
+
+
+def recompute_animal_status(
+    conn: sqlite3.Connection,
+    animal_id: int,
+    fallback_status: str = "active",
+    clear_death_date: str | None = None,
+) -> None:
+    """Derive status from the latest remaining movement (or a fallback)."""
+    if clear_death_date is not None:
+        conn.execute(
+            """
+            UPDATE animals
+            SET death_date = NULL
+            WHERE animal_id = ? AND death_date = ?
+            """,
+            (animal_id, clear_death_date),
+        )
+
+    latest = conn.execute(
+        """
+        SELECT m.movement_type, m.movement_date
+        FROM movement_animals ma
+        JOIN movements m ON m.movement_id = ma.movement_id
+        WHERE ma.animal_id = ?
+        ORDER BY m.movement_date DESC, m.movement_id DESC
+        LIMIT 1
+        """,
+        (animal_id,),
+    ).fetchone()
+
+    if latest:
+        target = MOVEMENT_TARGET_STATUS.get(latest["movement_type"])
+        if target == "deceased":
+            conn.execute(
+                "UPDATE animals SET status = 'deceased', death_date = ? WHERE animal_id = ?",
+                (latest["movement_date"], animal_id),
+            )
+        elif target:
+            conn.execute(
+                "UPDATE animals SET status = ? WHERE animal_id = ?",
+                (target, animal_id),
+            )
+    else:
+        conn.execute(
+            "UPDATE animals SET status = ? WHERE animal_id = ?",
+            (fallback_status, animal_id),
+        )
+
+
 def fetch_movements_context(
     conn: sqlite3.Connection,
     active_movement_id: int | None = None,
@@ -103,9 +218,10 @@ def fetch_movements_context(
             (KG_TO_LBS, mid),
         ).fetchall()
 
-        target_status = "off_farm" if mtype == "pasture_in" else "active"
+        source_statuses = MOVEMENT_SOURCE_STATUSES.get(mtype, ("active",))
+        status_placeholders = ", ".join("?" for _ in source_statuses)
         available_animals = conn.execute(
-            """
+            f"""
             SELECT a.animal_id, a.owner, a.visual_tag, a.rfid_tag, a.sex, a.markings,
                    (
                        SELECT t.product_name || ' (ends ' || t.withdrawal_end_date || ')'
@@ -118,13 +234,13 @@ def fetch_movements_context(
                        LIMIT 1
                    ) AS active_withdrawal
             FROM animals a
-            WHERE a.status = ?
+            WHERE a.status IN ({status_placeholders})
               AND a.animal_id NOT IN (
                   SELECT animal_id FROM movement_animals WHERE movement_id = ?
               )
             ORDER BY a.owner, a.visual_tag, a.animal_id DESC
             """,
-            (mdate, target_status, mid),
+            (mdate, *source_statuses, mid),
         ).fetchall()
 
     return {
@@ -245,38 +361,38 @@ def scan_animal_onto_load(movement_id: int):
                 ).fetchone()
                 if already:
                     error_msg = f"{label} ({animal['owner']}) is already on this load."
-                elif (
-                    movement["movement_type"] != "pasture_in"
-                    and animal["status"] != "active"
-                ):
-                    error_msg = f"Cannot load {label} ({animal['owner']}) — current status is '{animal['status']}'."
                 else:
-                    try:
-                        conn.execute(
-                            """
-                            INSERT INTO movement_animals (movement_id, animal_id, price)
-                            VALUES (?, ?, ?)
-                            """,
-                            (movement_id, animal["animal_id"], price_val),
-                        )
-                        conn.commit()
-                        success_msg = (
-                            f"Loaded {label} ({animal['owner']}) onto manifest."
-                        )
-                    except sqlite3.IntegrityError as exc:
-                        if "withdrawal" in str(exc).lower():
-                            wd = check_withdrawal_block(
-                                conn, animal["animal_id"], movement["movement_date"]
+                    status_error = validate_animal_status(movement, animal)
+                    if status_error:
+                        error_msg = status_error
+                    else:
+                        try:
+                            conn.execute(
+                                """
+                                INSERT INTO movement_animals (movement_id, animal_id, price)
+                                VALUES (?, ?, ?)
+                                """,
+                                (movement_id, animal["animal_id"], price_val),
                             )
-                            if wd:
-                                error_msg = (
-                                    f"WITHDRAWAL BLOCK: {label} ({animal['owner']}) treated with "
-                                    f"{wd['product_name']} — meat withdrawal ends {wd['withdrawal_end_date']}!"
+                            recompute_animal_status(conn, animal["animal_id"])
+                            conn.commit()
+                            success_msg = (
+                                f"Loaded {label} ({animal['owner']}) onto manifest."
+                            )
+                        except sqlite3.IntegrityError as exc:
+                            if "withdrawal" in str(exc).lower():
+                                wd = check_withdrawal_block(
+                                    conn, animal["animal_id"], movement["movement_date"]
                                 )
+                                if wd:
+                                    error_msg = (
+                                        f"WITHDRAWAL BLOCK: {label} ({animal['owner']}) treated with "
+                                        f"{wd['product_name']} — meat withdrawal ends {wd['withdrawal_end_date']}!"
+                                    )
+                                else:
+                                    error_msg = f"WITHDRAWAL BLOCK: {label} is inside an active drug withdrawal period!"
                             else:
-                                error_msg = f"WITHDRAWAL BLOCK: {label} is inside an active drug withdrawal period!"
-                        else:
-                            error_msg = f"Could not load {label}: {exc}"
+                                error_msg = f"Could not load {label}: {exc}"
 
         ctx = fetch_movements_context(conn, movement_id, default_price)
 
@@ -319,30 +435,42 @@ def add_animal_manually(movement_id: int):
                 or animal["rfid_tag"]
                 or f"ID #{animal['animal_id']}"
             )
-            try:
-                conn.execute(
-                    """
-                    INSERT INTO movement_animals (movement_id, animal_id, price)
-                    VALUES (?, ?, ?)
-                    """,
-                    (movement_id, animal_id, price_val),
-                )
-                conn.commit()
-                success_msg = f"Added {label} ({animal['owner']}) to manifest."
-            except sqlite3.IntegrityError as exc:
-                if "withdrawal" in str(exc).lower():
-                    wd = check_withdrawal_block(
-                        conn, animal_id, movement["movement_date"]
+            already = conn.execute(
+                "SELECT 1 FROM movement_animals WHERE movement_id = ? AND animal_id = ?",
+                (movement_id, animal_id),
+            ).fetchone()
+            status_error = validate_animal_status(movement, animal)
+
+            if already:
+                error_msg = f"{label} ({animal['owner']}) is already on this load."
+            elif status_error:
+                error_msg = status_error
+            else:
+                try:
+                    conn.execute(
+                        """
+                        INSERT INTO movement_animals (movement_id, animal_id, price)
+                        VALUES (?, ?, ?)
+                        """,
+                        (movement_id, animal_id, price_val),
                     )
-                    if wd:
-                        error_msg = (
-                            f"WITHDRAWAL BLOCK: {label} ({animal['owner']}) treated with "
-                            f"{wd['product_name']} — meat withdrawal ends {wd['withdrawal_end_date']}!"
+                    recompute_animal_status(conn, animal_id)
+                    conn.commit()
+                    success_msg = f"Added {label} ({animal['owner']}) to manifest."
+                except sqlite3.IntegrityError as exc:
+                    if "withdrawal" in str(exc).lower():
+                        wd = check_withdrawal_block(
+                            conn, animal_id, movement["movement_date"]
                         )
+                        if wd:
+                            error_msg = (
+                                f"WITHDRAWAL BLOCK: {label} ({animal['owner']}) treated with "
+                                f"{wd['product_name']} — meat withdrawal ends {wd['withdrawal_end_date']}!"
+                            )
+                        else:
+                            error_msg = f"WITHDRAWAL BLOCK: {label} is inside an active drug withdrawal period!"
                     else:
-                        error_msg = f"WITHDRAWAL BLOCK: {label} is inside an active drug withdrawal period!"
-                else:
-                    error_msg = f"Could not add {label}: {exc}"
+                        error_msg = f"Could not add {label}: {exc}"
 
         ctx = fetch_movements_context(conn, movement_id, default_price)
 
@@ -390,31 +518,27 @@ def remove_movement_animal(movement_id: int, animal_id: int):
     default_price = (request.form.get("default_price") or "").strip()
     with get_db() as conn:
         movement = conn.execute(
-            "SELECT movement_type FROM movements WHERE movement_id = ?", (movement_id,)
+            "SELECT movement_type, movement_date FROM movements WHERE movement_id = ?",
+            (movement_id,),
         ).fetchone()
+        drives_status = bool(movement) and movement_drives_status(
+            conn, animal_id, movement["movement_type"], movement["movement_date"]
+        )
         conn.execute(
             "DELETE FROM movement_animals WHERE movement_id = ? AND animal_id = ?",
             (movement_id, animal_id),
         )
-        if movement and movement["movement_type"] in (
-            "abattoir",
-            "sale",
-            "pasture_out",
-            "death_disposal",
-        ):
-            conn.execute(
-                """
-                UPDATE animals
-                SET status = 'active',
-                    death_date = CASE WHEN ? = 'death_disposal' THEN NULL ELSE death_date END
-                WHERE animal_id = ?
-                """,
-                (movement["movement_type"], animal_id),
-            )
-        elif movement and movement["movement_type"] == "pasture_in":
-            conn.execute(
-                "UPDATE animals SET status = 'off_farm' WHERE animal_id = ?",
-                (animal_id,),
+        if drives_status:
+            movement_type = movement["movement_type"]
+            recompute_animal_status(
+                conn,
+                animal_id,
+                fallback_status=MOVEMENT_REVERSE_FALLBACK.get(
+                    movement_type, "active"
+                ),
+                clear_death_date=movement["movement_date"]
+                if movement_type == "death_disposal"
+                else None,
             )
         conn.commit()
         ctx = fetch_movements_context(conn, movement_id, default_price)
@@ -523,39 +647,39 @@ def delete_movement(movement_id: int):
             ).fetchall()
         ]
 
-        if animal_ids:
-            placeholders = ",".join("?" for _ in animal_ids)
-            if movement["movement_type"] in (
-                "abattoir",
-                "sale",
-                "pasture_out",
-                "death_disposal",
-            ):
-                conn.execute(
-                    f"""
-                    UPDATE animals
-                    SET status = 'active',
-                        death_date = CASE WHEN ? = 'death_disposal' THEN NULL ELSE death_date END
-                    WHERE animal_id IN ({placeholders})
-                    """,
-                    [movement["movement_type"], *animal_ids],
-                )
-            elif movement["movement_type"] == "pasture_in":
-                conn.execute(
-                    f"UPDATE animals SET status = 'off_farm' WHERE animal_id IN ({placeholders})",
-                    animal_ids,
-                )
+        movement_type = movement["movement_type"]
+        driving_ids = [
+            animal_id
+            for animal_id in animal_ids
+            if movement_drives_status(
+                conn, animal_id, movement_type, movement["movement_date"]
+            )
+        ]
+        fallback_status = MOVEMENT_REVERSE_FALLBACK.get(movement_type, "active")
+        clear_death_date = (
+            movement["movement_date"] if movement_type == "death_disposal" else None
+        )
 
         conn.execute("DELETE FROM movements WHERE movement_id = ?", (movement_id,))
+        for animal_id in driving_ids:
+            recompute_animal_status(
+                conn,
+                animal_id,
+                fallback_status=fallback_status,
+                clear_death_date=clear_death_date,
+            )
         conn.commit()
         ctx = fetch_movements_context(conn, None)
 
-    label = MOVEMENT_LABELS.get(movement["movement_type"], movement["movement_type"])
+    label = MOVEMENT_LABELS.get(movement_type, movement_type)
     return render_template(
         "movements.html",
         active_tab="movements",
         error_msg=None,
-        success_msg=f"Deleted {label} load ({movement['movement_date']}) and restored {len(animal_ids)} animal(s).",
+        success_msg=(
+            f"Deleted {label} load ({movement['movement_date']}). "
+            f"Recalculated {len(driving_ids)} animal status(es)."
+        ),
         **ctx,
     )
 
@@ -585,6 +709,30 @@ def update_movement(movement_id: int):
     default_price = (request.form.get("default_price") or "").strip()
 
     with get_db() as conn:
+        old_movement = conn.execute(
+            "SELECT movement_type, movement_date FROM movements WHERE movement_id = ?",
+            (movement_id,),
+        ).fetchone()
+        effective_date = movement_date or (
+            old_movement["movement_date"] if old_movement else ""
+        )
+
+        driving_ids: list[int] = []
+        if old_movement:
+            driving_ids = [
+                row["animal_id"]
+                for row in conn.execute(
+                    "SELECT animal_id FROM movement_animals WHERE movement_id = ?",
+                    (movement_id,),
+                ).fetchall()
+                if movement_drives_status(
+                    conn,
+                    row["animal_id"],
+                    old_movement["movement_type"],
+                    old_movement["movement_date"],
+                )
+            ]
+
         conn.execute(
             """
             UPDATE movements
@@ -608,6 +756,21 @@ def update_movement(movement_id: int):
                 movement_id,
             ),
         )
+
+        if old_movement:
+            type_changed = old_movement["movement_type"] != movement_type
+            date_changed = old_movement["movement_date"] != effective_date
+            clear_death_date = (
+                old_movement["movement_date"]
+                if old_movement["movement_type"] == "death_disposal"
+                and (type_changed or date_changed)
+                else None
+            )
+            for animal_id in driving_ids:
+                recompute_animal_status(
+                    conn, animal_id, clear_death_date=clear_death_date
+                )
+
         conn.commit()
         ctx = fetch_movements_context(conn, movement_id, default_price)
 
